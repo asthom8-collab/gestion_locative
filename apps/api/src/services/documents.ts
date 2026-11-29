@@ -49,6 +49,7 @@ export type UploadInput = {
   leaseId?: string
   propertyId?: string
   interventionId?: string
+  expenseId?: string
   category: DocumentCategory
   label?: string
   fileName: string
@@ -61,12 +62,18 @@ export const documentsService = {
     return (await documentsRepository.findMany(filter)).map(present)
   },
 
-  async upload({ userId, leaseId, propertyId, interventionId, category, label, fileName, mimeType, content }: UploadInput) {
+  async upload({ userId, leaseId, propertyId, interventionId, expenseId, category, label, fileName, mimeType, content }: UploadInput) {
     if (interventionId) {
       if (leaseId || propertyId) throw new AppError(400, 'Un document d’intervention est rattaché au bien de l’intervention')
       const intervention = await documentsRepository.findIntervention(interventionId, userId)
       if (!intervention) throw new AppError(404, 'Intervention introuvable')
       propertyId = intervention.propertyId
+    }
+    if (expenseId) {
+      if (leaseId || propertyId) throw new AppError(400, 'Un justificatif de dépense est rattaché au bien de la dépense')
+      const expense = await documentsRepository.findExpense(expenseId, userId)
+      if (!expense) throw new AppError(404, 'Dépense introuvable')
+      propertyId = expense.propertyId
     }
     if (!leaseId === !propertyId) throw new AppError(400, 'Rattachez le document à un bail ou à un bien (l’un des deux)')
     if (leaseId && !(await documentsRepository.leaseExists(leaseId, userId))) throw new AppError(404, 'Bail introuvable')
@@ -83,7 +90,7 @@ export const documentsService = {
     try {
       return present(await documentsRepository.create({
         label: label?.trim() || name, fileName: name, filePath, mimeType, size: content.length, category,
-        leaseId: leaseId ?? null, propertyId: propertyId ?? null, interventionId: interventionId ?? null,
+        leaseId: leaseId ?? null, propertyId: propertyId ?? null, interventionId: interventionId ?? null, expenseId: expenseId ?? null,
       }))
     } catch (err) {
       await removeFile(filePath)

@@ -17,6 +17,8 @@ import { Bank } from './pages/Bank'
 import { Documents } from './pages/Documents'
 import { Charges } from './pages/Charges'
 import { Interventions } from './pages/Interventions'
+import { Expenses } from './pages/Expenses'
+import { Taxes } from './pages/Taxes'
 import { Owners } from './pages/Owners'
 import { Indices } from './pages/Indices'
 import { TaxRules } from './pages/TaxRules'
@@ -61,6 +63,8 @@ export default function App() {
                 <Route path="/documents" element={<Documents />} />
                 <Route path="/charges" element={<Charges />} />
                 <Route path="/interventions" element={<Interventions />} />
+                <Route path="/expenses" element={<Expenses />} />
+                <Route path="/taxes" element={<Taxes />} />
                 <Route path="/indices" element={<Indices />} />
                 <Route path="/tax-rules" element={<TaxRules />} />
                 <Route path="/notifications" element={<Notifications />} />

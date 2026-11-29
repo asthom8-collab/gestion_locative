@@ -3,6 +3,7 @@ import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { ErrorAlert } from '../ui/ErrorAlert'
 import { Field, inputCls } from '../ui/Field'
+import { Choice } from '../ui/Choice'
 import { useProperties } from '../../hooks/useProperties'
 import { useLeases } from '../../hooks/useLeases'
 import { useCreateIntervention, useUpdateIntervention } from '../../hooks/useInterventions'
@@ -29,23 +30,6 @@ function initial(i: Intervention | undefined, defaults: { propertyId?: string; l
     propertyId: defaults.propertyId ?? '', leaseId: defaults.leaseId ?? null, title: '', kind: 'PLUMBING', date: today(), status: 'DONE',
     doneBy: 'PROFESSIONAL', providerName: '', cost: '', paidBy: 'OWNER', fiscalNature: 'MAINTENANCE', notes: '',
   }
-}
-
-/** Boutons à choix unique (plus pratiques qu'une liste sur téléphone). */
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Record<T, string>; onChange: (v: T) => void }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="mb-3.5">
-      <span className="block text-xs font-medium text-slate-600 mb-1.5">{label}</span>
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(options) as T[]).map(k => (
-          <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => onChange(k)}
-            className={`text-sm px-3 py-1.5 rounded-full border transition-colors ${value === k ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
-            {options[k]}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
 }
 
 /** Création ou modification d'une intervention. Le bien ne change plus une fois l'intervention créée. */

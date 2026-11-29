@@ -3,7 +3,10 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { Card } from '../components/ui/Card'
 import { ChevronRight } from '../components/icons'
 import { NATURES, TAX_STYLE } from '../lib/interventions'
-import type { InterventionNature, InterventionTax } from '../types'
+import { EXPENSE_CATEGORIES } from '../lib/expenses'
+import { useTaxParameters } from '../hooks/useTax'
+import { eur } from '../lib/format'
+import type { ExpenseCategory, InterventionNature, InterventionTax, MicroThreshold } from '../types'
 
 /** Date de la dernière relecture des règles par rapport aux sources officielles. */
 export const RULES_CHECKED_ON = '28 novembre 2026'
@@ -14,13 +17,13 @@ const no = (text: string): Cell => ({ code: 'NOT_DEDUCTIBLE', text })
 const amort = (text: string): Cell => ({ code: 'DEPRECIABLE', text })
 const none = (text: string): Cell => ({ code: 'NONE', text })
 
-/** Traitement selon le régime du bien et la nature des travaux (même logique que l'API, lib/interventionTax.ts). */
+/** Traitement selon le régime et la nature des travaux (même logique que l'API : lib/interventionTax.ts, lib/taxRegime.ts). */
 const MATRIX: { regime: string; detail: string; cells: Record<InterventionNature, Cell> }[] = [
-  { regime: 'Location nue, Pinel (au réel)', detail: 'Revenus fonciers, déclaration 2044', cells: {
+  { regime: 'Location nue au réel, Pinel', detail: 'Revenus fonciers, déclaration 2044', cells: {
     MAINTENANCE: ok('Déductible'), IMPROVEMENT: ok('Déductible'), CONSTRUCTION: no('Non déductible') } },
   { regime: 'Location nue : local commercial', detail: 'Revenus fonciers', cells: {
     MAINTENANCE: ok('Déductible'), IMPROVEMENT: no('Non déductible*'), CONSTRUCTION: no('Non déductible') } },
-  { regime: 'LMNP au réel', detail: 'BIC, liasse 2031 / 2033', cells: {
+  { regime: 'Meublé (LMNP) au réel', detail: 'BIC, liasse 2031 / 2033', cells: {
     MAINTENANCE: ok('En charges'), IMPROVEMENT: amort('À amortir'), CONSTRUCTION: amort('À amortir') } },
   { regime: 'Micro-foncier, micro-BIC', detail: 'Abattement forfaitaire', cells: {
     MAINTENANCE: none('Rien à déduire'), IMPROVEMENT: none('Rien à déduire'), CONSTRUCTION: none('Rien à déduire') } },
@@ -37,7 +40,9 @@ const SPECIAL = [
 
 /** Simplifications de l'application à reprendre (étape Impôts). */
 const LIMITS = [
-  'Les biens « Location nue » sont traités comme au réel : le choix micro-foncier / réel n’est pas encore saisi par bien.',
+  'Micro-foncier : il n’est possible que si les recettes foncières du foyer ne dépassent pas le seuil ; l’application ne le vérifie pas encore.',
+  'Meublé : le type (longue durée, tourisme classé ou non) n’est pas encore saisi ; les seuils de la longue durée sont supposés.',
+  'Copropriété : la part non déductible des provisions (charges récupérables) se régularise l’année suivante (2044, ligne 230) ; non calculé pour l’instant.',
   '* Local commercial : les améliorations contre l’amiante ou pour l’accueil des personnes handicapées restent déductibles ; cette exception n’est pas gérée.',
   'LMNP au réel : un petit équipement (moins de 600 € HT) peut en général passer directement en charges ; l’application le classe à amortir.',
   'Remboursement partiel par l’assurance : non géré (choisir « payée par le propriétaire » et noter l’indemnité).',
@@ -45,17 +50,35 @@ const LIMITS = [
   'Montants saisis TTC : juste pour un bailleur qui ne récupère pas la TVA.',
 ]
 
+const PAID_EXPENSES: ExpenseCategory[] = ['PROPERTY_TAX', 'INSURANCE', 'MANAGEMENT_FEES', 'CONDO_FEES', 'BORROWER_INSURANCE', 'OTHER']
+
+const pct = (n: number) => `${Math.round(n * 100)} %`
+const micro = (t: MicroThreshold) => `${eur(t.ceiling).replace(/,00\s?€/, ' €')}, abattement ${pct(t.allowance)}`
+
 const SOURCES = [
+  { label: 'DGFiP : FAQ location meublée non professionnelle (seuils micro-BIC)', href: 'https://www.impots.gouv.fr/sites/default/files/media/1_metier/5_international/actualite/faq-lmnp-03_2026.pdf' },
   { label: 'BOFiP, BOI-RFPI-BASE-20-30-30 : travaux réalisés par le propriétaire lui-même', href: 'https://bofip.impots.gouv.fr/doctrine/BOI-RFPI-BASE-20-30-30' },
   { label: 'Code général des impôts, article 31 : charges déductibles des revenus fonciers (dont I-1° b et b bis)' },
   { label: 'Décret n° 87-712 du 26 août 1987 : réparations locatives à la charge du locataire' },
 ]
 
-/** Référentiel : comment l'application classe les travaux et décide de leur traitement aux impôts. */
+/** Référentiel : régime du foyer, classement des travaux et des dépenses, seuils par année. */
 export function TaxRules() {
+  const { data: parameters = [] } = useTaxParameters()
   return (
     <div>
-      <PageHeader title="Règles fiscales des travaux" subtitle="Comment l’application classe les interventions et calcule ce qui compte aux impôts" />
+      <PageHeader title="Règles fiscales" subtitle="Comment l’application classe travaux et dépenses et calcule ce qui compte aux impôts" />
+
+      <Card className="p-5 mb-4">
+        <h3 className="font-semibold tracking-tight mb-1">Le régime : micro ou réel, choisi par foyer</h3>
+        <p className="text-sm text-slate-600">
+          Le bien porte sa nature (location nue, Pinel, meublé). Le choix micro ou réel, lui, vaut pour tout le foyer fiscal et
+          pour l’année : micro-foncier ou réel pour l’ensemble des revenus fonciers, micro-BIC ou réel pour l’ensemble des meublés.
+          Le Pinel impose le réel aux revenus fonciers du foyer. L’option pour le réel foncier engage pour 3 ans. Le choix se
+          saisit sur la page <Link to="/taxes" className="text-indigo-600 hover:underline">Impôts</Link> ; chaque copropriétaire
+          déclare sa part selon le régime de son foyer, au prorata des jours de détention.
+        </p>
+      </Card>
 
       <Card className="p-5 mb-4">
         <h3 className="font-semibold tracking-tight mb-1">1. Le type ne décide rien, la nature fiscale décide tout</h3>
@@ -101,7 +124,23 @@ export function TaxRules() {
       </Card>
 
       <Card className="p-5 mb-4">
-        <h3 className="font-semibold tracking-tight mb-1">3. Cas particuliers, appliqués avant le régime</h3>
+        <h3 className="font-semibold tracking-tight mb-1">3. Dépenses du propriétaire (hors travaux)</h3>
+        <p className="text-sm text-slate-600 mb-3">
+          Elles comptent l’année de leur paiement. Au réel, elles sont déductibles (en revenus fonciers) ou en charges (meublé),
+          sauf la part non déductible saisie ; au micro, rien n’est déduit.
+        </p>
+        <dl className="divide-y divide-slate-100">
+          {PAID_EXPENSES.map(c => (
+            <div key={c} className="py-2.5 sm:grid sm:grid-cols-[14rem_1fr] sm:gap-4">
+              <dt className="text-sm font-medium text-slate-900">{EXPENSE_CATEGORIES[c].label}</dt>
+              <dd className="text-sm text-slate-600">{EXPENSE_CATEGORIES[c].hint}{EXPENSE_CATEGORIES[c].nonDeductible ? ` Non déductible : ${EXPENSE_CATEGORIES[c].nonDeductible}` : ''}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
+      <Card className="p-5 mb-4">
+        <h3 className="font-semibold tracking-tight mb-1">4. Cas particuliers des travaux, appliqués avant le régime</h3>
         <dl className="divide-y divide-slate-100">
           {SPECIAL.map(s => (
             <div key={s.title} className="py-2.5 sm:grid sm:grid-cols-[14rem_1fr] sm:gap-4">
@@ -113,7 +152,35 @@ export function TaxRules() {
       </Card>
 
       <Card className="p-5 mb-4">
-        <h3 className="font-semibold tracking-tight mb-2">4. Simplifications à reprendre</h3>
+        <h3 className="font-semibold tracking-tight mb-3">5. Seuils et taux par année de revenus</h3>
+        <div className="overflow-x-auto -mx-5 px-5">
+          <table className="w-full text-sm min-w-[40rem]">
+            <thead>
+              <tr className="text-left text-xs text-slate-500">
+                <th className="font-medium pb-2 pr-3">Revenus</th><th className="font-medium pb-2 px-2">Micro-foncier</th>
+                <th className="font-medium pb-2 px-2">Micro-BIC longue durée</th><th className="font-medium pb-2 px-2">Tourisme classé</th>
+                <th className="font-medium pb-2 px-2">Tourisme non classé</th><th className="font-medium pb-2 px-2">Déficit foncier imputable</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {parameters.map(p => (
+                <tr key={p.year}>
+                  <td className="py-2.5 pr-3 font-medium">{p.year}{!p.confirmed && <div className="text-xs font-normal text-amber-600">à confirmer</div>}</td>
+                  <td className="py-2.5 px-2">{micro(p.microFoncier)}</td>
+                  <td className="py-2.5 px-2">{micro(p.microBicLongTerm)}</td>
+                  <td className="py-2.5 px-2">{micro(p.microBicTourismRated)}</td>
+                  <td className="py-2.5 px-2">{micro(p.microBicTourismUnrated)}</td>
+                  <td className="py-2.5 px-2">{eur(p.landDeficitCap)}{p.landDeficitCapEnergy ? ` (${eur(p.landDeficitCapEnergy)} rénovation énergétique)` : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-slate-400 mt-2">Seuils de recettes annuelles du foyer. Une année pas encore relue reprend la précédente, « à confirmer ».</p>
+      </Card>
+
+      <Card className="p-5 mb-4">
+        <h3 className="font-semibold tracking-tight mb-2">6. Simplifications à reprendre</h3>
         <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-600">{LIMITS.map(l => <li key={l}>{l}</li>)}</ul>
       </Card>
 

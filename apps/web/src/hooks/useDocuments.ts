@@ -6,7 +6,7 @@ export function useDocuments(filter: DocumentFilter = {}) {
   return useQuery({ queryKey: ['documents', filter], queryFn: () => api.documents.list(filter) })
 }
 
-/** Toutes les mutations rafraîchissent toutes les listes de documents (page, bail, bien, interventions). */
+/** Toutes les mutations rafraîchissent toutes les listes de documents (page, bail, bien, interventions, dépenses). */
 function useDocMutation<V, R>(fn: (vars: V) => Promise<R>) {
   const qc = useQueryClient()
   return useMutation({
@@ -14,6 +14,7 @@ function useDocMutation<V, R>(fn: (vars: V) => Promise<R>) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['documents'] })
       qc.invalidateQueries({ queryKey: ['interventions'] }) // factures et devis listés avec chaque intervention
+      qc.invalidateQueries({ queryKey: ['expenses'] }) // justificatifs listés avec chaque dépense
     },
   })
 }

@@ -1,5 +1,6 @@
 export type PropertyType = 'APARTMENT' | 'HOUSE' | 'PARKING' | 'COMMERCIAL'
-export type FiscalRegime = 'NU' | 'PINEL' | 'LMNP_MICRO' | 'LMNP_REEL'
+/** Nature fiscale du bien ; le choix micro / réel est celui du foyer (TaxProfile) */
+export type FiscalRegime = 'NU' | 'PINEL' | 'LMNP'
 export type LeaseType = 'UNFURNISHED' | 'FURNISHED'
 
 export interface User {
@@ -322,6 +323,8 @@ export interface DocumentItem {
   interventionId?: string | null
   property: { id: string; name: string } | null
   intervention?: { id: string; title: string; date: string } | null
+  expenseId?: string | null
+  expense?: { id: string; label: string; date: string } | null
   lease: {
     id: string; startDate: string; endDate: string | null; active: boolean
     property: { id: string; name: string }
@@ -329,8 +332,8 @@ export interface DocumentItem {
   } | null
 }
 
-export interface DocumentFilter { leaseId?: string; propertyId?: string; interventionId?: string; category?: DocumentCategory }
-export type DocumentTarget = { leaseId: string } | { propertyId: string } | { interventionId: string }
+export interface DocumentFilter { leaseId?: string; propertyId?: string; interventionId?: string; expenseId?: string; category?: DocumentCategory }
+export type DocumentTarget = { leaseId: string } | { propertyId: string } | { interventionId: string } | { expenseId: string }
 
 // ── Interventions (travaux) ──
 
@@ -475,4 +478,61 @@ export interface BankImportResult {
   skipped: { line: number; reason: string }[]
   from: string | null
   to: string | null
+}
+
+// ── Impôts : dépenses du propriétaire, régime du foyer, paramètres ──
+
+export type ExpenseCategory = 'PROPERTY_TAX' | 'INSURANCE' | 'MANAGEMENT_FEES' | 'CONDO_FEES' | 'BORROWER_INSURANCE' | 'OTHER'
+
+export interface Expense {
+  id: string
+  propertyId: string
+  category: ExpenseCategory
+  label: string
+  date: string
+  amount: number
+  nonDeductibleAmount: number
+  notes: string | null
+  property: { id: string; name: string; type: PropertyType; fiscalRegime: FiscalRegime }
+  documents: { id: string; label: string; category: DocumentCategory; mimeType: string }[]
+  tax: InterventionTax
+}
+
+export interface ExpenseList {
+  items: Expense[]
+  totals: { paid: number; deductible: number; nonDeductible: number }
+  years: number[]
+}
+
+export interface ExpenseFilter { propertyId?: string; category?: ExpenseCategory; year?: number }
+
+export type ExpenseInput = {
+  propertyId: string
+  category: ExpenseCategory
+  label: string
+  date: string
+  amount: number
+  nonDeductibleAmount: number
+  notes: string | null
+}
+
+export type TaxRegime = 'MICRO' | 'REAL'
+export interface TaxProfileChoice { year: number; landRegime: TaxRegime; furnishedRegime: TaxRegime }
+export interface TaxProfileState {
+  profiles: TaxProfileChoice[]
+  defaults: { landRegime: TaxRegime; furnishedRegime: TaxRegime; fromYear: null }
+  warnings: string[]
+}
+
+export interface MicroThreshold { ceiling: number; allowance: number }
+export interface TaxParameters {
+  year: number
+  microFoncier: MicroThreshold
+  microBicLongTerm: MicroThreshold
+  microBicTourismRated: MicroThreshold
+  microBicTourismUnrated: MicroThreshold
+  landDeficitCap: number
+  landDeficitCapEnergy: number | null
+  managementFlatFee: number
+  confirmed: boolean
 }

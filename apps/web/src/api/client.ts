@@ -84,6 +84,20 @@ export const api = {
       request<T.Intervention>(`/interventions/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: (id: string) => request<void>(`/interventions/${id}`, { method: 'DELETE' }),
   },
+  expenses: {
+    list: (filter: T.ExpenseFilter = {}) => request<T.ExpenseList>(`/expenses${query({ ...filter, year: filter.year?.toString() })}`),
+    create: (data: T.ExpenseInput) => request<T.Expense>('/expenses', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: string, data: Partial<Omit<T.ExpenseInput, 'propertyId'>>) =>
+      request<T.Expense>(`/expenses/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    delete: (id: string) => request<void>(`/expenses/${id}`, { method: 'DELETE' }),
+  },
+  tax: {
+    profile: () => request<T.TaxProfileState>('/tax/profile'),
+    setProfile: (year: number, data: { landRegime: T.TaxRegime; furnishedRegime: T.TaxRegime }) =>
+      request<T.TaxProfileState>(`/tax/profile/${year}`, { method: 'PUT', body: JSON.stringify(data) }),
+    deleteProfile: (year: number) => request<T.TaxProfileState>(`/tax/profile/${year}`, { method: 'DELETE' }),
+    parameters: () => request<T.TaxParameters[]>('/tax/parameters'),
+  },
   irl: {
     list: () => request<T.IrlIndex[]>('/irl'),
     save: (data: { quarter: number; year: number; value: number }) =>

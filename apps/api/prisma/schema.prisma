@@ -47,6 +47,7 @@ model User {
   createdTenants Tenant[]       @relation("TenantCreatedBy")
   notifications  Notification[]
   bankAccounts   BankAccount[]
+  taxProfiles    TaxProfile[]
 }
 
 // ─────────────────────────────────────────
@@ -60,11 +61,32 @@ enum PropertyType {
   COMMERCIAL
 }
 
+// Nature fiscale du bien. Le choix micro ou réel n'est pas ici : il vaut pour tout le foyer fiscal (TaxProfile)
 enum FiscalRegime {
-  NU
-  PINEL
-  LMNP_MICRO
-  LMNP_REEL
+  NU // location nue (revenus fonciers)
+  PINEL // location nue avec réduction Pinel (réel obligatoire)
+  LMNP // location meublée non professionnelle (BIC)
+}
+
+// Régime d'imposition choisi par le foyer : micro (abattement forfaitaire) ou réel
+enum TaxRegime {
+  MICRO
+  REAL
+}
+
+// Choix du foyer fiscal d'un propriétaire, à partir d'une année (vaut pour les années suivantes jusqu'au choix suivant)
+model TaxProfile {
+  id              String    @id @default(cuid())
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          String
+  year            Int
+  // Revenus fonciers (location nue, Pinel) et location meublée (BIC)
+  landRegime      TaxRegime @default(REAL)
+  furnishedRegime TaxRegime @default(MICRO)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, year])
 }
 
 model Property {
@@ -86,6 +108,7 @@ model Property {
   lmnpEntries   LmnpEntry[]
   documents     Document[]
   interventions Intervention[]
+  expenses      Expense[]
 }
 
 model Ownership {
@@ -405,11 +428,15 @@ model Document {
   // Facture ou devis d'une intervention (le document est alors aussi rattaché à son bien) ; gardé si l'intervention est supprimée
   interventionId String?
   intervention   Intervention?    @relation(fields: [interventionId], references: [id], onDelete: SetNull)
+  // Justificatif d'une dépense du propriétaire (rattaché aussi à son bien) ; gardé si la dépense est supprimée
+  expenseId      String?
+  expense        Expense?         @relation(fields: [expenseId], references: [id], onDelete: SetNull)
   createdAt      DateTime         @default(now())
 
   @@index([leaseId])
   @@index([propertyId])
   @@index([interventionId])
+  @@index([expenseId])
 }
 
 // ─────────────────────────────────────────
@@ -478,6 +505,40 @@ model Intervention {
 
   @@index([propertyId, date])
   @@index([leaseId])
+}
+
+// ─────────────────────────────────────────
+// DÉPENSES DU PROPRIÉTAIRE (impôts)
+// ─────────────────────────────────────────
+
+enum ExpenseCategory {
+  PROPERTY_TAX // taxe foncière
+  INSURANCE // assurance propriétaire non occupant (PNO), loyers impayés
+  MANAGEMENT_FEES // frais de gestion : agence, comptable, procédure
+  CONDO_FEES // provisions et charges de copropriété payées au syndic
+  BORROWER_INSURANCE // assurance emprunteur (contrat à part du prêt)
+  OTHER
+}
+
+// Dépense payée par le propriétaire (hors travaux, voir Intervention), comptée l'année de son paiement
+model Expense {
+  id                  String          @id @default(cuid())
+  property            Property        @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId          String
+  category            ExpenseCategory
+  label               String
+  // Date du paiement
+  date                DateTime
+  amount              Float
+  // Part non déductible comprise dans le montant : TEOM de la taxe foncière, charges récupérables de la copropriété…
+  nonDeductibleAmount Float           @default(0)
+  notes               String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  documents Document[]
+
+  @@index([propertyId, date])
 }
 
 // ─────────────────────────────────────────

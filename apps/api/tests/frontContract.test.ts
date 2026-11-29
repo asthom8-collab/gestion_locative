@@ -153,4 +153,32 @@ describe('contrat API ↔ front', () => {
     const [doc] = (await api().get('/api/documents').expect(200)).body
     expect(keys(doc.intervention)).toEqual(['date', 'id', 'title'])
   })
+
+  it('dépenses et régime du foyer : champs lus par le front', async () => {
+    const p = await createProperty()
+    const created = (await api().post('/api/expenses').send({
+      propertyId: p.id, category: 'PROPERTY_TAX', label: 'Taxe foncière', date: '2026-10-15T00:00:00.000Z', amount: 900, nonDeductibleAmount: 120,
+    }).expect(201)).body
+    await api().post(`/api/documents?expenseId=${created.id}&category=PROPERTY_TAX&fileName=tf.pdf`)
+      .set('Content-Type', 'application/pdf').send(Buffer.from('%PDF-1.4')).expect(201)
+    const list = (await api().get('/api/expenses').expect(200)).body
+    expect(keys(list)).toEqual(['items', 'totals', 'years'])
+    expect(keys(list.totals)).toEqual(['deductible', 'nonDeductible', 'paid'])
+    const [e] = list.items
+    expect(keys(e)).toEqual(expect.arrayContaining(['id', 'propertyId', 'category', 'label', 'date', 'amount', 'nonDeductibleAmount',
+      'notes', 'property', 'documents', 'tax']))
+    expect(keys(e.property)).toEqual(['fiscalRegime', 'id', 'name', 'type'])
+    expect(keys(e.documents[0])).toEqual(['category', 'id', 'label', 'mimeType'])
+    const [doc] = (await api().get('/api/documents').expect(200)).body
+    expect(keys(doc.expense)).toEqual(['date', 'id', 'label'])
+
+    const profile = (await api().put('/api/tax/profile/2026').send({ landRegime: 'REAL', furnishedRegime: 'MICRO' }).expect(200)).body
+    expect(keys(profile)).toEqual(['defaults', 'profiles', 'warnings'])
+    expect(keys(profile.profiles[0])).toEqual(['furnishedRegime', 'landRegime', 'year'])
+    expect(keys(profile.defaults)).toEqual(['fromYear', 'furnishedRegime', 'landRegime'])
+    const [params] = (await api().get('/api/tax/parameters').expect(200)).body
+    expect(keys(params)).toEqual(['confirmed', 'landDeficitCap', 'landDeficitCapEnergy', 'managementFlatFee', 'microBicLongTerm',
+      'microBicTourismRated', 'microBicTourismUnrated', 'microFoncier', 'year'])
+    expect(keys(params.microFoncier)).toEqual(['allowance', 'ceiling'])
+  })
 })

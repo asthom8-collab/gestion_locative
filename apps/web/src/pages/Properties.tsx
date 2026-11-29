@@ -185,7 +185,7 @@ export function Properties() {
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Régime fiscal">
+            <Field label="Nature fiscale">
               <select className={inputCls} value={form.fiscalRegime} onChange={e => setForm({ ...form, fiscalRegime: e.target.value as FiscalRegime })}>
                 {REGIMES.map(r => <option key={r} value={r}>{FISCAL_REGIMES[r].label}</option>)}
               </select>

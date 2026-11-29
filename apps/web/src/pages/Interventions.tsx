@@ -75,7 +75,7 @@ export function Interventions() {
         <Card className="px-5 py-2"><InterventionList items={items} showProperty={!propertyId} /></Card>
       )}
       <p className="text-xs text-slate-400 mt-3">
-        Le traitement fiscal dépend du régime du bien (fiche du bien) et de la nature des travaux :{' '}
+        Le traitement fiscal dépend de la nature du bien, du régime de votre foyer (page Impôts) et de la nature des travaux :{' '}
         <Link to="/tax-rules" className="text-indigo-600 hover:underline">règles fiscales des travaux</Link>. Les montants détaillés par
         déclaration viendront avec l’écran Impôts.
       </p>

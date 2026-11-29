@@ -170,6 +170,16 @@ colocation (pas dans le schéma, voir ARCHITECTURE.md § 4.3). Le dossier locata
   seuls les matériaux sur facture sont déductibles.
 - Puis, à la demande de Thomas : amélioration d'un local commercial non déductible en location nue ; référentiel
   « Règles fiscales des travaux » (`/tax-rules`) pour capitaliser les règles, cas particuliers, limites et sources.
+- Interventions commitées et poussées. Ajout de l'étape « Conformité RGPD » au plan (avant la mise en ligne).
+- Impôts : décisions de Thomas : répartition au jour selon les quotes-parts datées ; micro / réel **par foyer et par
+  année** (proposé après coup : le micro vaut pour tous les revenus du foyer, le Pinel impose le réel) ; emprunts par
+  import du tableau d'amortissement PDF, plusieurs prêts par bien. Deux tableaux de sa banque lus avec pdfjs (texte, pas
+  de scan) : sommes recalculées égales aux totaux du PDF ; l'assurance emprunteur n'y figure pas (contrat à part).
+- **Impôts, lot 1** : migration `20261128160000_depenses_regime_fiscal` (`FiscalRegime` = NU, PINEL, LMNP ; `TaxProfile` ;
+  `Expense` et `Document.expenseId`) ; API `/api/expenses`, `/api/tax/profile`, `/api/tax/parameters` ; pages Dépenses et
+  Impôts (régime du foyer) ; référentiel renommé « Règles fiscales » (régime, dépenses, seuils par année). Seuils
+  vérifiés : FAQ LMNP de la DGFiP (mars 2026, loi Le Meur) et loi de finances pour 2026 (déficit foncier doublé pour la
+  rénovation énergétique jusqu'à fin 2027). Démo `npm run demo:depenses`. 165 tests API, 103 tests front.
 
 ### 2026-11-25
 - Phase 3 démarrée, choix de Thomas : import de fichier **et** connexion automatique ; banque exportant en **CSV

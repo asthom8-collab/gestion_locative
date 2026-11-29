@@ -91,6 +91,10 @@ middlewares/   validate, errorHandler (AppError → JSON { error }, zod → 400 
 | `PATCH /api/documents/:id {label?, category?}`, `DELETE /api/documents/:id` | Renomme ou change le type ; supprime la ligne et le fichier |
 | `GET /api/documents/:id/file[?download]` | Le fichier : affiché (PDF, images courantes) ou téléchargé (autres types, ou `?download`), nom accentué (RFC 6266), `nosniff`, `no-store` |
 | `GET /api/interventions?propertyId&leaseId&kind&year` | Interventions (travaux) des biens de l'utilisateur, récentes d'abord : `{items, totals{ownerCost, deductible, depreciable, planned}, years}`. Chaque intervention avec `property` (`fiscalRegime`), `lease.tenant`, `documents` (factures, devis) et `tax{code, label, amount}` (§ 5) |
+| `GET /api/expenses?propertyId&category&year` | Dépenses du propriétaire hors travaux : `{items, totals{paid, deductible, nonDeductible}, years}`. Chaque dépense avec `property`, `documents` (justificatifs) et `tax{code, label, amount}` (§ 5) |
+| `POST /api/expenses`, `GET/PATCH/DELETE /api/expenses/:id` | Création `{propertyId, category, label, date, amount, nonDeductibleAmount?, notes?}` (part non déductible > montant : 400), lecture, modification (le bien ne change pas), suppression (justificatifs gardés dans les documents du bien) |
+| `GET /api/tax/profile`, `PUT/DELETE /api/tax/profile/:year` | Régime du foyer de l'utilisateur : `{profiles[{year, landRegime, furnishedRegime}], defaults, warnings}` ; un choix par année, valable pour les suivantes |
+| `GET /api/tax/parameters` | Seuils et taux par année de revenus (`lib/taxParameters.ts`), dernière année relue reprise `confirmed: false` |
 | `POST /api/interventions`, `GET/PATCH/DELETE /api/interventions/:id` | Création `{propertyId, leaseId?, title, kind, date, status?, doneBy?, providerName?, cost, paidBy?, fiscalNature?, notes?}` (bail d'un autre bien : 400), lecture, modification (le bien ne change pas), suppression (les factures restent dans les documents du bien) |
 | `GET/POST /api/bank-accounts`, `PATCH/DELETE /api/bank-accounts/:id {name}` | Comptes bancaires de l'utilisateur (`transactionCount`, `toMatchCount` = encaissements à rapprocher, `lastTransactionDate`) ; suppression refusée (409) si une opération est rapprochée |
 | `POST /api/bank-accounts/:id/import` | Relevé CSV **brut** dans le corps (5 Mo) : `{imported, duplicates, skipped[{line, reason}], from, to}` ; 422 si le format n'est pas reconnu. Génère au besoin les échéances des mois des encaissements (jusqu'au mois en cours), pour les **baux déjà suivis** seulement et à partir de leur première échéance |
@@ -160,6 +164,9 @@ erDiagram
   Property ||--o{ Intervention : "travaux"
   Lease |o--o{ Intervention : ""
   Intervention |o--o{ Document : "factures, devis"
+  Property ||--o{ Expense : "dépenses"
+  Expense |o--o{ Document : "justificatifs"
+  User ||--o{ TaxProfile : "régime du foyer"
   Lease ||--o{ Inventory : "états des lieux"
   Inventory ||--o{ InventoryRoom : ""
   InventoryRoom ||--o{ InventoryElement : ""
@@ -182,7 +189,7 @@ erDiagram
     string address
     PropertyType type "APARTMENT, HOUSE, PARKING, COMMERCIAL"
     float surface
-    FiscalRegime fiscalRegime "NU, PINEL, LMNP_MICRO, LMNP_REEL"
+    FiscalRegime fiscalRegime "NU, PINEL, LMNP"
     int irlQuarter
   }
   Ownership {
@@ -323,6 +330,19 @@ erDiagram
     InterventionPayer paidBy "OWNER, TENANT, INSURANCE"
     InterventionNature fiscalNature "MAINTENANCE, IMPROVEMENT, CONSTRUCTION"
   }
+  Expense {
+    string propertyId FK
+    ExpenseCategory category "PROPERTY_TAX, INSURANCE, MANAGEMENT_FEES, CONDO_FEES, BORROWER_INSURANCE, OTHER"
+    datetime date "paiement"
+    float amount
+    float nonDeductibleAmount
+  }
+  TaxProfile {
+    string userId FK
+    int year "à partir de"
+    TaxRegime landRegime "MICRO, REAL"
+    TaxRegime furnishedRegime "MICRO, REAL"
+  }
   Inventory {
     string leaseId FK
     InventoryType type "ENTRY, EXIT"
@@ -364,14 +384,15 @@ erDiagram
 | LmnpEntry | Écritures comptables LMNP | 5 | non |
 | Document | Fichiers rattachés à un bail **ou** à un bien (contrainte `Document_owner_check`), dans `storage/documents/` ; `tenantId` prévu pour le dossier locataire, pas encore utilisé | US-04 | oui |
 | Intervention | Travaux d'un bien (bail facultatif) : type, état, réalisée par, payée par, nature fiscale ; supprimée avec le bien (cascade), bail détaché s'il disparaît ; factures et devis dans `Document.interventionId` (gardés, lien retiré, si l'intervention est supprimée) | interventions | oui |
+| Expense | Dépense du propriétaire hors travaux (taxe foncière, assurances, gestion, copropriété, assurance emprunteur), comptée l'année du paiement, avec sa part non déductible ; supprimée avec le bien ; justificatifs dans `Document.expenseId` (gardés si la dépense est supprimée) | impôts (lot 1) | oui |
+| TaxProfile | Choix micro / réel du foyer d'un utilisateur à partir d'une année, en revenus fonciers et en meublé ; unique par `(userId, year)` | impôts (lot 1) | oui |
 | Inventory, InventoryRoom, InventoryElement, InventoryPhoto | États des lieux d'entrée et de sortie | US-22 à 25 | non |
 
 ### 4.3 Écarts connus avec la maquette du front
 
 La maquette (`GestionLocative.jsx`, voir AVANCEMENT.md) montre des notions qui **n'existent pas encore** dans le schéma.
 Il faudra une migration au moment de faire l'écran concerné :
-- **Interventions** (plomberie, sinistre, artisan, coût…) : aucun modèle.
-- **Régimes fiscaux** : la maquette propose aussi Location nue, LMNP tourisme classé, Denormandie et Loc'Avantages (l'enum `FiscalRegime` n'a que NU, PINEL, LMNP_MICRO, LMNP_REEL).
+- **Régimes fiscaux** : la maquette propose aussi Location nue, LMNP tourisme classé, Denormandie et Loc'Avantages (l'enum `FiscalRegime` n'a que NU, PINEL, LMNP ; le type de meublé, longue durée ou tourisme, n'est pas encore saisi).
 - **Types de bien** : Studio, Garage, Maison… et l'option « borne de recharge » d'un parking.
 - **Plusieurs locataires sur un bail** (colocation) : aujourd'hui `Lease.tenantId` est unique.
 - **Plusieurs bailleurs** : fait (copropriété avec quote-part, voir § 3.3 et § 5).
@@ -470,17 +491,27 @@ Il faudra une migration au moment de faire l'écran concerné :
     10 jours de recouvrement. Relevé automatique 30 s après le démarrage puis toutes les 12 h (`BANK_SYNC=off`),
     sauf accord expiré. Les identifiants de session ne sortent pas de l'API (`presentAccount`).
   Exemple en base : `npm run demo:banque` (bien « Démo banque », compte « Démo — compte commun » ; `-- --supprimer`).
-- **Interventions** (`lib/interventionTax.ts`) : traitement fiscal calculé à la lecture selon `Property.fiscalRegime` et
-  `fiscalNature`. Prévue, ou payée par le locataire ou l'assurance : rien (`NONE`). Location nue et Pinel : entretien,
+- **Régime fiscal** (`lib/taxRegime.ts`) : le bien porte sa **nature** (`Property.fiscalRegime` : NU, PINEL, LMNP) ; le
+  choix **micro / réel** est celui du **foyer** de l'utilisateur (`TaxProfile`), par année et valable pour les suivantes,
+  séparément en revenus fonciers et en meublé. Sans choix : réel en foncier, micro-BIC en meublé. Le Pinel impose le
+  réel (avertissement si micro-foncier choisi avec un bien Pinel). Le traitement affiché (interventions, dépenses) est
+  celui du foyer de l'utilisateur connecté, l'année de la dépense : chaque copropriétaire voit le sien. Migration
+  `20261128160000_depenses_regime_fiscal` : LMNP_MICRO et LMNP_REEL → LMNP, et un choix « réel » créé pour les
+  propriétaires d'un bien LMNP_REEL à partir de la 1re année de bail.
+- **Dépenses** (`lib/expenseTax.ts`) : au réel, déductibles (foncier) ou en charges (meublé) hors part non déductible
+  (TEOM, charges récupérables) ; au micro, rien. Seuils et taux par année : `lib/taxParameters.ts` (à relire chaque
+  année ; une année absente reprend la dernière, « à confirmer »). Exemple en base : `npm run demo:depenses`.
+- **Interventions** (`lib/interventionTax.ts`) : traitement fiscal calculé à la lecture selon la nature du bien, le
+  régime du foyer et `fiscalNature`. Prévue, ou payée par le locataire ou l'assurance : rien (`NONE`). Location nue et Pinel : entretien,
   réparation et amélioration déductibles (`DEDUCTIBLE`), construction / agrandissement non (`NOT_DEDUCTIBLE`), ni
   l'amélioration d'un **local commercial** (`Property.type = COMMERCIAL`, CGI art. 31 I-1° b bis ; exception amiante /
-  accessibilité non gérée) ; `NU`
-  est traité comme le réel tant que micro-foncier / réel n'est pas saisi par bien. LMNP réel : entretien en charges,
-  amélioration et construction à immobiliser (`DEPRECIABLE`). Micro-BIC : rien. Faite soi-même : le coût saisi est celui
+  accessibilité non gérée). Meublé au réel : entretien en charges,
+  amélioration et construction à immobiliser (`DEPRECIABLE`). Micro-foncier et micro-BIC : rien. Faite soi-même : le coût saisi est celui
   des matériaux (main-d'œuvre du propriétaire jamais déductible, BOI-RFPI-BASE-20-30-30). Totaux de la liste :
   dépenses faites à la charge du propriétaire, déductible, à amortir, prévues.
   Ces règles, leurs cas particuliers, les simplifications à reprendre et les sources sont présentés dans l'application
-  (référentiel `/tax-rules`, `pages/TaxRules.tsx`) : **à tenir à jour en même temps que `lib/interventionTax.ts`**.
+  (référentiel `/tax-rules`, `pages/TaxRules.tsx`) : **à tenir à jour en même temps que `lib/interventionTax.ts`,
+  `lib/expenseTax.ts`, `lib/taxRegime.ts` et `lib/taxParameters.ts`**.
   Exemple en base : `npm run demo:interventions` (bien « Démo interventions LMNP » et interventions sur les autres biens de démo).
 - **Dates** : stockées en UTC à minuit. Les calculs de période se font en UTC des deux côtés.
 
@@ -490,8 +521,8 @@ Il faudra une migration au moment de faire l'écran concerné :
   d'un bien seront répartis au prorata de `Ownership.share` dans les écrans et exports fiscaux (un récapitulatif par
   propriétaire et par année). Les quotes-parts sont datées depuis la phase 4 bis : la répartition se fera au jour,
   comme pour les charges (`allocate`).
-- **Régime fiscal** : aujourd'hui porté par le bien (`Property.fiscalRegime`), donc commun à tous les copropriétaires.
-  Si deux copropriétaires relèvent de régimes différents, il faudra le déplacer sur `Ownership`.
+- **Régime fiscal** : la nature est portée par le bien, le choix micro / réel par le foyer de chaque copropriétaire
+  (`TaxProfile`, décidé le 2026-11-28 : le micro vaut pour tous les revenus du foyer).
 - **Documents et états des lieux** : visibles par tous les copropriétaires du bien (même règle que les baux).
 - **Signature électronique** : hors périmètre ; la signature est une simple image apposée sur le PDF.
 
@@ -524,7 +555,9 @@ src/components/icons.tsx   point d'entrée unique des icônes lucide-react
 | `/bank` | Synchro bancaire : comptes (import d'un relevé CSV, renommage, suppression, connexion à la banque — `components/bank/BankConnection` : choix de la banque par recherche, adresse de retour à recopier, choix du compte, état, synchronisation, expiration de l'accord), onglets À rapprocher (suggestions à valider, « Tout valider » pour les correspondances sûres, choix manuel des échéances et des montants, Ignorer), Rapprochés (Défaire), Ignorés, Débits |
 | `/documents`, `?property=`, `?lease=` | Documents : tuiles des biens et des baux (en cours, terminés) avec le nombre de documents ; dossier d'un bien ou d'un bail : documents rangés par type, filtre par boutons, ajout rattaché (type choisi par boutons), ouverture, téléchargement, renommage, suppression ; dans un bien, tuiles de ses baux. Lien « Documents » sur chaque bien, bloc « Documents du bail » sur la fiche du bail |
 | `/interventions?property&kind&year` | Interventions : filtres (bien, type, année), totaux, liste avec traitement fiscal, factures et devis (ajout rattaché), fenêtre de saisie (`components/interventions/InterventionModal` : bail en cours proposé selon la date, aide sur la nature fiscale et les travaux faits soi-même). Lien « Interventions » sur chaque bien, bloc « Interventions pendant le bail » sur la fiche du bail |
-| `/tax-rules` | Référentiel « Règles fiscales des travaux » : natures (mêmes textes que l'aide du formulaire), tableau régime × nature, cas particuliers, simplifications à reprendre, sources et date de relecture |
+| `/expenses?property&category&year` | Dépenses : filtres, totaux (payé, déductible, part non déductible), liste avec traitement fiscal et justificatifs (ajout rattaché), fenêtre de saisie (`components/expenses/ExpenseModal` : aide par catégorie, part non déductible pour la taxe foncière, la copropriété et « Autre ») |
+| `/taxes` | Impôts : régime du foyer par année (micro / réel en foncier et en meublé), avertissements ; les montants à déclarer viendront ensuite |
+| `/tax-rules` | Référentiel « Règles fiscales » : régime du foyer, natures des travaux (mêmes textes que l'aide du formulaire), tableau régime × nature, dépenses, cas particuliers, seuils par année (`GET /api/tax/parameters`), simplifications à reprendre, sources et date de relecture |
 | `/charges?year` | Charges récupérables par bien, par année ou par trimestre, répartition entre propriétaires successifs, liens vers la régularisation de chaque bail |
 | `/notifications` | Notifications (rappels de révision), avec le bloc « Prochains rappels » et le bouton « Vérifier maintenant » ; cloche avec le nombre de non lues dans la barre latérale et l'en-tête mobile |
 | `/settings` | Paramètres : identité et adresse, signature, mot de passe, notifications (délai, e-mail, ntfy, SMS Free Mobile, essai), comptes et rôles (administrateur) |
@@ -538,7 +571,7 @@ Toutes les erreurs de l'API (400, 404, 409) s'affichent à l'écran (`ErrorAlert
 action de liste, dans la fenêtre pour un formulaire (qui reste alors ouvert).
 
 Le menu (`components/layout/nav.ts`) suit les groupes de la maquette : Tableau de bord / Patrimoine / Finances
-(puis Gestion : Interventions, Documents). Les écrans des phases suivantes y seront ajoutés au fur et à mesure.
+(dont Dépenses et Impôts), Gestion (Interventions, Documents), Référentiels (Indices IRL, Règles fiscales). Les écrans des phases suivantes y seront ajoutés au fur et à mesure.
 
 ## 7. Stratégie de tests
 

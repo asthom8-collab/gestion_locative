@@ -87,7 +87,7 @@ async function add(adminId: string, propertyId: string, leaseId: string | null, 
 
 async function create(adminId: string) {
   const lmnp = await prisma.property.create({ data: {
-    name: NAME, address: '4 rue de l’Exemple', zipCode: '69006', city: 'Lyon', type: 'APARTMENT', surface: 28, fiscalRegime: 'LMNP_REEL', irlQuarter: 4,
+    name: NAME, address: '4 rue de l’Exemple', zipCode: '69006', city: 'Lyon', type: 'APARTMENT', surface: 28, fiscalRegime: 'LMNP', irlQuarter: 4,
     ownerships: { create: { userId: adminId, share: 1 } },
   } })
   let n = await add(adminId, lmnp.id, null, LMNP, false)

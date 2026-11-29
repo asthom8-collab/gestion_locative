@@ -32,6 +32,5 @@ export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
 export const FISCAL_REGIMES: Record<FiscalRegime, { label: string; badge?: string; color?: string }> = {
   NU: { label: 'Location nue' },
   PINEL: { label: 'Pinel', badge: 'Pinel', color: 'bg-violet-50 text-violet-700 border border-violet-200' },
-  LMNP_MICRO: { label: 'LMNP micro-BIC', badge: 'LMNP micro', color: 'bg-teal-50 text-teal-700 border border-teal-200' },
-  LMNP_REEL: { label: 'LMNP réel', badge: 'LMNP réel', color: 'bg-teal-50 text-teal-700 border border-teal-200' },
+  LMNP: { label: 'Meublé (LMNP)', badge: 'LMNP', color: 'bg-teal-50 text-teal-700 border border-teal-200' },
 }

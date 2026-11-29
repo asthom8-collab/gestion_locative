@@ -95,6 +95,16 @@ describe('/api/interventions', () => {
     expect((await api().get('/api/interventions').expect(200)).body.totals.deductible).toBe(0)
   })
 
+  it('suit le régime du foyer l’année des travaux : meublé micro-BIC par défaut, réel à partir de l’année choisie', async () => {
+    const flat = await createProperty({ name: 'Studio meublé', fiscalRegime: 'LMNP' })
+    const i = (await add(flat.id, { fiscalNature: 'IMPROVEMENT', date: '2025-05-01T00:00:00.000Z' }).expect(201)).body
+    expect(i.tax.code).toBe('NONE')
+    await api().put('/api/tax/profile/2025').send({ landRegime: 'REAL', furnishedRegime: 'REAL' }).expect(200)
+    expect((await api().get(`/api/interventions/${i.id}`).expect(200)).body.tax).toMatchObject({ code: 'DEPRECIABLE', amount: 850 })
+    await api().put('/api/tax/profile/2026').send({ landRegime: 'MICRO', furnishedRegime: 'MICRO' }).expect(200)
+    expect((await api().get(`/api/interventions/${i.id}`).expect(200)).body.tax.code).toBe('DEPRECIABLE')
+  })
+
   it('part avec le bien supprimé', async () => {
     const p = await createProperty()
     await add(p.id).expect(201)
@@ -106,28 +116,29 @@ describe('/api/interventions', () => {
 describe('traitement fiscal des interventions', () => {
   const base = { status: 'DONE', paidBy: 'OWNER', doneBy: 'PROFESSIONAL', fiscalNature: 'MAINTENANCE', cost: 100 } as const
 
-  it('location nue et Pinel : entretien et amélioration déductibles, construction non', () => {
-    expect(taxTreatment(base, 'NU')).toMatchObject({ code: 'DEDUCTIBLE', amount: 100 })
-    expect(taxTreatment({ ...base, fiscalNature: 'IMPROVEMENT' }, 'PINEL')).toMatchObject({ code: 'DEDUCTIBLE', amount: 100 })
-    expect(taxTreatment({ ...base, fiscalNature: 'CONSTRUCTION' }, 'NU')).toMatchObject({ code: 'NOT_DEDUCTIBLE', amount: 0 })
+  it('location nue et Pinel au réel : entretien et amélioration déductibles, construction non', () => {
+    expect(taxTreatment(base, 'NU', 'REAL')).toMatchObject({ code: 'DEDUCTIBLE', amount: 100 })
+    expect(taxTreatment({ ...base, fiscalNature: 'IMPROVEMENT' }, 'PINEL', 'REAL')).toMatchObject({ code: 'DEDUCTIBLE', amount: 100 })
+    expect(taxTreatment({ ...base, fiscalNature: 'CONSTRUCTION' }, 'NU', 'REAL')).toMatchObject({ code: 'NOT_DEDUCTIBLE', amount: 0 })
   })
 
   it('local commercial en location nue : amélioration non déductible, entretien déductible', () => {
-    expect(taxTreatment({ ...base, fiscalNature: 'IMPROVEMENT' }, 'NU', 'COMMERCIAL')).toMatchObject({ code: 'NOT_DEDUCTIBLE', amount: 0 })
-    expect(taxTreatment(base, 'NU', 'COMMERCIAL')).toMatchObject({ code: 'DEDUCTIBLE', amount: 100 })
-    expect(taxTreatment({ ...base, fiscalNature: 'IMPROVEMENT' }, 'NU', 'APARTMENT')).toMatchObject({ code: 'DEDUCTIBLE' })
+    expect(taxTreatment({ ...base, fiscalNature: 'IMPROVEMENT' }, 'NU', 'REAL', 'COMMERCIAL')).toMatchObject({ code: 'NOT_DEDUCTIBLE', amount: 0 })
+    expect(taxTreatment(base, 'NU', 'REAL', 'COMMERCIAL')).toMatchObject({ code: 'DEDUCTIBLE', amount: 100 })
+    expect(taxTreatment({ ...base, fiscalNature: 'IMPROVEMENT' }, 'NU', 'REAL', 'APARTMENT')).toMatchObject({ code: 'DEDUCTIBLE' })
   })
 
-  it('LMNP : charge ou immobilisation au réel, rien au micro-BIC', () => {
-    expect(taxTreatment(base, 'LMNP_REEL')).toMatchObject({ code: 'DEDUCTIBLE', amount: 100 })
-    expect(taxTreatment({ ...base, fiscalNature: 'IMPROVEMENT' }, 'LMNP_REEL')).toMatchObject({ code: 'DEPRECIABLE', amount: 100 })
-    expect(taxTreatment(base, 'LMNP_MICRO')).toMatchObject({ code: 'NONE', amount: 0 })
+  it('meublé : charge ou immobilisation au réel, rien au micro-BIC ; micro-foncier : rien', () => {
+    expect(taxTreatment(base, 'LMNP', 'REAL')).toMatchObject({ code: 'DEDUCTIBLE', amount: 100 })
+    expect(taxTreatment({ ...base, fiscalNature: 'IMPROVEMENT' }, 'LMNP', 'REAL')).toMatchObject({ code: 'DEPRECIABLE', amount: 100 })
+    expect(taxTreatment(base, 'LMNP', 'MICRO')).toMatchObject({ code: 'NONE', amount: 0, label: expect.stringMatching(/Micro-BIC/) })
+    expect(taxTreatment(base, 'NU', 'MICRO')).toMatchObject({ code: 'NONE', amount: 0, label: expect.stringMatching(/Micro-foncier/) })
   })
 
   it('travaux faits soi-même : matériaux seulement ; prévue, ou payée par un autre : rien', () => {
-    expect(taxTreatment({ ...base, doneBy: 'OWNER' }, 'NU').label).toMatch(/matériaux/)
-    expect(taxTreatment({ ...base, status: 'PLANNED' }, 'NU').code).toBe('NONE')
-    expect(taxTreatment({ ...base, paidBy: 'TENANT' }, 'NU').code).toBe('NONE')
-    expect(taxTreatment({ ...base, paidBy: 'INSURANCE' }, 'LMNP_REEL').code).toBe('NONE')
+    expect(taxTreatment({ ...base, doneBy: 'OWNER' }, 'NU', 'REAL').label).toMatch(/matériaux/)
+    expect(taxTreatment({ ...base, status: 'PLANNED' }, 'NU', 'REAL').code).toBe('NONE')
+    expect(taxTreatment({ ...base, paidBy: 'TENANT' }, 'NU', 'REAL').code).toBe('NONE')
+    expect(taxTreatment({ ...base, paidBy: 'INSURANCE' }, 'LMNP', 'REAL').code).toBe('NONE')
   })
 })

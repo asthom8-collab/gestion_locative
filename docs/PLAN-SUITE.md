@@ -9,9 +9,10 @@
 | # | Étape | Pourquoi à ce moment | Taille |
 |---|---|---|---|
 | 1 | **Interventions** (travaux) — faites le 2026-11-28 | Petit écran, et il alimente les impôts (travaux déductibles, amortissements) | 1 session |
-| 2 | **Impôts : location nue et micro-BIC** | Aide à la saisie de la 2042 / 2044 / 2042-C-PRO à partir des loyers, charges et travaux | 1 à 2 sessions |
+| 2 | **Impôts : location nue et micro-BIC** — lot 1 (dépenses, régime du foyer) fait le 2026-11-28 | Aide à la saisie de la 2042 / 2044 / 2042-C-PRO à partir des loyers, charges et travaux | 1 à 2 sessions |
 | 3 | **Impôts : LMNP au réel** (si un bien est concerné) | Amortissements et liasse 2031 / 2033 : le plus technique | 2 sessions ou plus |
 | 4 | **Mise en ligne** (hébergement, HTTPS, durcissement) | Prérequis à la signature à distance des états des lieux et au retour https de la banque | 1 à 2 sessions |
+| 4 bis | **Conformité RGPD** (ajoutée le 2026-11-28) | Avant d'y mettre de vraies données en ligne : voir § RGPD | 1 session |
 | 5 | **États des lieux** | Le plus gros morceau : saisie pièce par pièce, photos, PDF, validation par les deux parties | 3 sessions ou plus |
 
 Les étapes 3 et 5 peuvent s'inverser selon le besoin réel (un bien au réel LMNP ? une entrée ou une sortie de
@@ -46,6 +47,31 @@ reporter selon le régime du bien, avec le détail qui les justifie, et un expor
 | **LMNP réel** | **Liasse 2031-SD + annexes 2033-A à G**, puis 2042-C-PRO (bénéfice / déficit) | Compte de résultat, immobilisations et amortissements par composants, déficits et amortissements reportables |
 | Pinel, Denormandie, Loc'Avantages | Revenus fonciers (comme la location nue) + réduction d'impôt sur la 2042-C | Montant de la réduction de l'année |
 
+Découpage retenu (2026-11-28) : **lot 1** dépenses du propriétaire et régime micro / réel par foyer et par année, seuils
+par année (fait) ; **lot 2** emprunts (plusieurs prêts par bien, import du tableau d'amortissement PDF avec aperçu et
+contrôles, saisie manuelle en secours, assurance emprunteur à part) ; **lot 3** page Impôts : 2044 ligne par ligne,
+micro-foncier, micro-BIC, récapitulatif PDF, par propriétaire au prorata des jours ; **lot 4** réduction Pinel.
+
+Décisions du 2026-11-29 (Thomas) :
+- **But** : générer, au moment de la déclaration, les annexes de chaque propriétaire pour ses biens, à hauteur de ses
+  parts. Sortie : **récapitulatif PDF case par case** (pas de formulaire officiel pré-rempli).
+- **Détail par personne** : chaque copropriétaire est un compte (`Ownership`) ; la page Impôts propose un sélecteur
+  (son foyer par défaut, un autre copropriétaire pour lui transmettre ses chiffres). Rester simple : pas de compte
+  de résultat par indivisaire.
+- **Indivision, règles retenues** :
+  - Revenus fonciers (nu, Pinel) : chaque indivisaire déclare sa quote-part du revenu net de l'indivision sur sa
+    propre 2044, ou en micro-foncier si son foyer y a droit (BOI-RFPI-CHAMP-30-30). Calcul par personne, au prorata.
+  - **LMNP en indivision : micro-BIC exclu, régime réel imposé** (sauf cas particuliers), d'après la FAQ LMNP
+    d'impots.gouv (03/2026). **Non appliqué** (Thomas, 2026-11-29) : le copropriétaire de son LMNP est dans son
+    foyer fiscal, le bien est déclaré par un seul foyer. À reprendre seulement pour une indivision entre foyers.
+- **Foyer fiscal** : une déclaration par foyer, pas par personne. Il faudra relier les comptes d'un même foyer
+  (déclarant 1 / déclarant 2) : un seul `TaxProfile` et un seul récapitulatif pour le foyer, parts additionnées ;
+  ventilation par déclarant là où le formulaire la demande (colonnes de la 2042-C-PRO), 2044 commune au foyer.
+  - LMNP au réel en indivision : une seule liasse 2031 / 2033 pour le bien (niveau indivision), puis la quote-part
+    du résultat de chacun sur sa 2042-C-PRO (5NA bénéfice, 5NY déficit). Sources non officielles, **à vérifier
+    au BOFiP à l'étape 3** (ainsi que le suivi des déficits et amortissements reportés).
+  - Pinel en indivision : réduction au prorata des parts, à vérifier au lot 4.
+
 Points structurants :
 - **Régime par bien et par année**, voire par copropriétaire (décision en attente) : `FiscalRegime` à compléter
   (micro-foncier / réel, LMNP micro / réel, type de meublé, Denormandie, Loc'Avantages).
@@ -58,6 +84,23 @@ Points structurants :
   l'année (`LmnpEntry`, déjà prévu) ; amortissements reportés (ils ne peuvent pas créer de déficit).
 - Rappels : calendrier de déclaration (notification en avril–mai), CFE pour le LMNP.
 - Seuils, taux et cases dans une table de paramètres **par année fiscale**, pas en dur dans le code.
+
+## 4 bis. Conformité RGPD (à faire avant la mise en ligne avec de vraies données)
+
+Référence : référentiel CNIL « gestion locative » (délibération n° 2021-057 du 6 mai 2021), durées à vérifier dans son texte.
+Le bailleur, même particulier, est responsable du traitement.
+- **Minimisation** : pièces des candidats et garants limitées à la liste du décret 2015-1437 ; aucune donnée sensible ;
+  notes libres factuelles (le locataire peut y accéder).
+- **Durées de conservation** et **purge / anonymisation automatique** : candidat non retenu ~3 mois ; locataire parti
+  ~3 ans (loyers, charges, dépôt de garantie) ; pièces fiscales jusqu'à 6 ans.
+- **Droits** : export des données d'un locataire (accès, portabilité), rectification, effacement ; réponse sous un mois.
+- **Information** : mention RGPD à joindre au bail (finalités, durées, destinataires dont les copropriétaires, droits).
+- **Registre des traitements** (finalités, données, durées, destinataires, sécurité) ; liste des sous-traitants :
+  Enable Banking, Gmail (hors UE), Free Mobile, hébergeur.
+- **Points de l'appli** : opérations bancaires de tiers (compte dédié ou purge des non rapprochées) ; pas de nom de
+  locataire dans ntfy ni dans les logs ; photos, signatures et IP des états des lieux à durée définie.
+- **Sécurité** (avec l'étape 4) : HTTPS, `COOKIE_SECURE`, limitation des tentatives, sauvegardes chiffrées, hébergement
+  UE ; notification à la CNIL sous 72 h en cas de fuite à risque.
 
 ## 5. États des lieux
 

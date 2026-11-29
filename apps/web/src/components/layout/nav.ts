@@ -1,10 +1,10 @@
 import type { LucideIcon } from 'lucide-react'
-import { LayoutDashboard, Building2, Users, FileSignature, Receipt, UserCircle2, Wallet, KeyRound, TrendingUp, CreditCard, Paperclip, Landmark, Wrench, Scale } from '../icons'
+import { LayoutDashboard, Building2, Users, FileSignature, Receipt, UserCircle2, Wallet, KeyRound, TrendingUp, CreditCard, Paperclip, Landmark, Wrench, Scale, Calculator, BadgeEuro } from '../icons'
 
 export interface NavItem { to: string; label: string; short?: string; Icon: LucideIcon; end?: boolean }
 
 /** Menu de la barre latérale, groupé comme dans la maquette. Les écrans des phases suivantes
- *  (Impôts, États des lieux) y seront ajoutés au fil de l'eau. */
+ *  (États des lieux) y seront ajoutés au fil de l'eau. */
 export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
   { items: [{ to: '/', label: 'Tableau de bord', short: 'Accueil', Icon: LayoutDashboard, end: true }] },
   {
@@ -23,6 +23,8 @@ export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
       { to: '/payments', label: 'Paiements', Icon: CreditCard },
       { to: '/bank', label: 'Synchro bancaire', short: 'Banque', Icon: Landmark },
       { to: '/charges', label: 'Charges', Icon: Wallet },
+      { to: '/expenses', label: 'Dépenses', Icon: BadgeEuro },
+      { to: '/taxes', label: 'Impôts', Icon: Calculator },
     ],
   },
   {
@@ -36,7 +38,7 @@ export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
     label: 'Référentiels',
     items: [
       { to: '/indices', label: 'Indices IRL', Icon: TrendingUp },
-      { to: '/tax-rules', label: 'Règles fiscales des travaux', short: 'Règles fiscales', Icon: Scale },
+      { to: '/tax-rules', label: 'Règles fiscales', Icon: Scale },
     ],
   },
 ]

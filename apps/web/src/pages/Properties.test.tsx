@@ -14,7 +14,7 @@ describe('page Biens', () => {
   it('liste les biens avec leur statut, le régime fiscal et les propriétaires', async () => {
     mockApi({
       '/api/properties': [
-        property({ fiscalRegime: 'LMNP_REEL', ownerships: [{ id: 'o1', userId: 'u1', share: 1, user: { id: 'u1', firstName: 'Thomas', lastName: 'Bailleur' } }] }),
+        property({ fiscalRegime: 'LMNP', ownerships: [{ id: 'o1', userId: 'u1', share: 1, user: { id: 'u1', firstName: 'Thomas', lastName: 'Bailleur' } }] }),
         property({ id: 'p2', name: 'Parking Part-Dieu', type: 'PARKING', surface: 12, leases: [lease({ propertyId: 'p2' })] }),
       ],
     })
@@ -22,7 +22,7 @@ describe('page Biens', () => {
     expect(await screen.findByText('T3 Lyon 3e')).toBeInTheDocument()
     expect(screen.getByText('Vacant')).toBeInTheDocument()
     expect(screen.getByText('Occupé')).toBeInTheDocument()
-    expect(screen.getByText('LMNP réel')).toBeInTheDocument()
+    expect(screen.getByText('LMNP')).toBeInTheDocument()
     expect(screen.getByText('Thomas Bailleur')).toBeInTheDocument()
   })
 

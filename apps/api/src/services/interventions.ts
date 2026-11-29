@@ -1,12 +1,20 @@
 import { AppError } from '../middlewares/errorHandler'
 import { taxTreatment } from '../lib/interventionTax'
 import { round2 } from '../lib/period'
+import { choiceFor, regimeFor } from '../lib/taxRegime'
+import { taxProfilesRepository } from '../repositories/taxProfiles'
 import { InterventionData, InterventionFilter, InterventionWithLinks, interventionsRepository } from '../repositories/interventions'
 
 export type InterventionInput = Omit<InterventionData, 'date'> & { date: string }
 
-/** Ajoute le traitement fiscal calculé selon le régime du bien. */
-const present = (i: InterventionWithLinks) => ({ ...i, tax: taxTreatment(i, i.property.fiscalRegime, i.property.type) })
+type Profiles = Awaited<ReturnType<typeof taxProfilesRepository.findByUser>>
+
+/** Ajoute le traitement fiscal : nature du bien, régime du foyer de l'utilisateur l'année de l'intervention, nature des travaux. */
+const present = (profiles: Profiles) => (i: InterventionWithLinks) => {
+  const regime = regimeFor(i.property.fiscalRegime, choiceFor(profiles, i.date.getUTCFullYear()))
+  return { ...i, tax: taxTreatment(i, i.property.fiscalRegime, regime, i.property.type) }
+}
+const presentFor = async (userId: string, i: InterventionWithLinks) => present(await taxProfilesRepository.findByUser(userId))(i)
 
 async function getOrThrow(id: string, userId: string) {
   const intervention = await interventionsRepository.findById(id, userId)
@@ -32,7 +40,7 @@ const clean = <T extends { providerName?: string | null; notes?: string | null }
 export const interventionsService = {
   /** Liste filtrée, avec les totaux : dépenses du propriétaire (faites) et montant à déclarer selon les régimes. */
   async list(filter: InterventionFilter) {
-    const items = (await interventionsRepository.findMany(filter)).map(present)
+    const items = (await interventionsRepository.findMany(filter)).map(present(await taxProfilesRepository.findByUser(filter.userId)))
     const done = items.filter((i) => i.status === 'DONE' && i.paidBy === 'OWNER')
     return {
       items,
@@ -47,20 +55,20 @@ export const interventionsService = {
   },
 
   async get(id: string, userId: string) {
-    return present(await getOrThrow(id, userId))
+    return presentFor(userId, await getOrThrow(id, userId))
   },
 
   async create(userId: string, data: InterventionInput) {
     if (!(await interventionsRepository.propertyExists(data.propertyId, userId))) throw new AppError(404, 'Bien introuvable')
     await checkLease(data.leaseId, data.propertyId, userId)
-    return present(await interventionsRepository.create(clean({ ...data, date: new Date(data.date) })))
+    return presentFor(userId, await interventionsRepository.create(clean({ ...data, date: new Date(data.date) })))
   },
 
   async update(id: string, userId: string, data: Partial<Omit<InterventionInput, 'propertyId'>>) {
     const before = await getOrThrow(id, userId)
     if (data.leaseId !== undefined) await checkLease(data.leaseId, before.propertyId, userId)
     const { date, ...rest } = data
-    return present(await interventionsRepository.update(id, clean({ ...rest, ...(date ? { date: new Date(date) } : {}) })))
+    return presentFor(userId, await interventionsRepository.update(id, clean({ ...rest, ...(date ? { date: new Date(date) } : {}) })))
   },
 
   /** Les factures et devis restent dans les documents du bien. */
