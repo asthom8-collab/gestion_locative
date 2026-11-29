@@ -162,6 +162,21 @@ colocation (pas dans le schéma, voir ARCHITECTURE.md § 4.3). Le dossier locata
 
 ## Journal
 
+### 2026-11-29
+- Environnement de test relancé (API de dev redémarrée sur 3002 avec le client Prisma à jour).
+- Impôts lot 1 testé par Thomas, commité et poussé (`df78fc5`), CI verte.
+- Décisions sur les déclarations : récapitulatif PDF case par case, par foyer fiscal (le copropriétaire de son LMNP est
+  dans son foyer), détail par propriétaire possible. Indivision vérifiée (FAQ LMNP impots.gouv : micro-BIC exclu pour
+  une indivision ; BOI-RFPI-CHAMP-30-30 pour le foncier) : règle non appliquée, sans objet pour un seul foyer.
+- **Impôts lot 2 (emprunts)** : modèles `Loan` / `LoanInstallment` (migration `20261129115801_emprunts`), lecture du
+  tableau d'amortissement PDF avec pdfjs 3 (aperçu, contrôles, import, nouveau tableau d'un prêt), saisie manuelle,
+  cumul par année avec la part de chaque propriétaire, page `/loans` « Emprunts » (menu Finances), lien sur chaque bien,
+  PDF rangé dans les documents (`LOAN_SCHEDULE`). Les deux tableaux réels de Thomas sont lus sans erreur (tous les
+  totaux de période concordent). Tests : PDF fictif généré à la même mise en page (`tests/loanPdf.ts`). Démo
+  `npm run demo:emprunts`. `npm run verify` : 173 tests API, 108 tests front.
+- **Guide utilisateur** (`docs/GUIDE-UTILISATEUR.md`) : grandes fonctions, chaque onglet du menu, déroulé d'une année, à
+  tenir à jour à chaque livraison (consigne ajoutée dans CLAUDE.md).
+
 ### 2026-11-28
 - **Interventions** (étape 1 de PLAN-SUITE.md) : modèle `Intervention` (migration `20261128073312_interventions`), catégorie
   de document `QUOTE` et lien `Document.interventionId` ; API `/api/interventions` (filtres bien, bail, type, année ; totaux) ;

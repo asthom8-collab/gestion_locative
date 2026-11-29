@@ -307,7 +307,7 @@ export interface OutdatedRegularization {
 
 export type DocumentCategory =
   | 'LEASE_CONTRACT' | 'INVENTORY_ENTRY' | 'INVENTORY_EXIT' | 'INSURANCE' | 'PHOTO'
-  | 'DIAGNOSTIC' | 'TITLE_DEED' | 'PROPERTY_TAX' | 'INVOICE' | 'QUOTE' | 'OTHER'
+  | 'DIAGNOSTIC' | 'TITLE_DEED' | 'PROPERTY_TAX' | 'INVOICE' | 'QUOTE' | 'LOAN_SCHEDULE' | 'OTHER'
 
 /** Document envoyé, rattaché à un bail (leaseId) ou à un bien (propertyId) */
 export interface DocumentItem {
@@ -325,6 +325,8 @@ export interface DocumentItem {
   intervention?: { id: string; title: string; date: string } | null
   expenseId?: string | null
   expense?: { id: string; label: string; date: string } | null
+  loanId?: string | null
+  loan?: { id: string; label: string } | null
   lease: {
     id: string; startDate: string; endDate: string | null; active: boolean
     property: { id: string; name: string }
@@ -517,6 +519,95 @@ export type ExpenseInput = {
 }
 
 export type TaxRegime = 'MICRO' | 'REAL'
+
+// ── Emprunts : tableau d'amortissement importé (PDF) ou saisi ──
+
+export interface LoanInstallment {
+  id?: string
+  rank: number
+  date: string
+  amount: number
+  principal: number
+  interest: number
+  insurance: number
+  remaining: number
+  deferredInterest: number
+}
+
+/** Cumul d'une année civile ; share = part de l'utilisateur selon sa quote-part à chaque échéance. */
+export interface LoanYear {
+  year: number
+  paid: number
+  principal: number
+  interest: number
+  insurance: number
+  remaining: number
+  count: number
+  share: { interest: number; insurance: number }
+  tax: { regime: TaxRegime; deductible: boolean; label: string }
+}
+
+export interface LoanPhase { label: string; months: number | null; rate: number | null; firstRank: number }
+
+export interface Loan {
+  id: string
+  propertyId: string
+  label: string
+  lender: string | null
+  reference: string | null
+  principal: number
+  durationMonths: number | null
+  rate: number | null
+  source: 'PDF' | 'MANUAL'
+  phases: LoanPhase[] | null
+  notes: string | null
+  property: { id: string; name: string; fiscalRegime: FiscalRegime }
+  documents: { id: string; label: string; category: DocumentCategory; mimeType: string }[]
+  firstDate: string | null
+  lastDate: string | null
+  count: number
+  totalInterest: number
+  years?: LoanYear[]
+  year?: LoanYear | null
+  installments?: LoanInstallment[]
+}
+
+export interface LoanList {
+  year: number
+  items: Loan[]
+  totals: { paid: number; interest: number; insurance: number; deductibleShare: number }
+  years: number[]
+}
+
+export interface LoanFilter { propertyId?: string; year?: number }
+
+export interface LoanCheck { level: 'error' | 'warning'; message: string }
+export interface LoanPreview {
+  label: string | null
+  lender: string | null
+  reference: string | null
+  principal: number | null
+  durationMonths: number | null
+  rate: number | null
+  phases: LoanPhase[]
+  installments: LoanInstallment[]
+  checks: LoanCheck[]
+  years: Omit<LoanYear, 'share' | 'tax'>[]
+}
+
+export type ManualLoanInput = {
+  propertyId: string
+  label: string
+  lender: string | null
+  reference: string | null
+  principal: number
+  rate: number
+  durationMonths: number
+  firstDate: string
+  monthlyInsurance: number
+  notes: string | null
+}
+export type LoanUpdate = { label?: string; lender?: string | null; reference?: string | null; notes?: string | null }
 export interface TaxProfileChoice { year: number; landRegime: TaxRegime; furnishedRegime: TaxRegime }
 export interface TaxProfileState {
   profiles: TaxProfileChoice[]

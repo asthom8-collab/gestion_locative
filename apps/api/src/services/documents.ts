@@ -50,6 +50,7 @@ export type UploadInput = {
   propertyId?: string
   interventionId?: string
   expenseId?: string
+  loanId?: string
   category: DocumentCategory
   label?: string
   fileName: string
@@ -62,7 +63,7 @@ export const documentsService = {
     return (await documentsRepository.findMany(filter)).map(present)
   },
 
-  async upload({ userId, leaseId, propertyId, interventionId, expenseId, category, label, fileName, mimeType, content }: UploadInput) {
+  async upload({ userId, leaseId, propertyId, interventionId, expenseId, loanId, category, label, fileName, mimeType, content }: UploadInput) {
     if (interventionId) {
       if (leaseId || propertyId) throw new AppError(400, 'Un document d’intervention est rattaché au bien de l’intervention')
       const intervention = await documentsRepository.findIntervention(interventionId, userId)
@@ -74,6 +75,12 @@ export const documentsService = {
       const expense = await documentsRepository.findExpense(expenseId, userId)
       if (!expense) throw new AppError(404, 'Dépense introuvable')
       propertyId = expense.propertyId
+    }
+    if (loanId) {
+      if (leaseId || propertyId) throw new AppError(400, 'Un tableau d’amortissement est rattaché au bien du prêt')
+      const loan = await documentsRepository.findLoan(loanId, userId)
+      if (!loan) throw new AppError(404, 'Prêt introuvable')
+      propertyId = loan.propertyId
     }
     if (!leaseId === !propertyId) throw new AppError(400, 'Rattachez le document à un bail ou à un bien (l’un des deux)')
     if (leaseId && !(await documentsRepository.leaseExists(leaseId, userId))) throw new AppError(404, 'Bail introuvable')
@@ -90,7 +97,7 @@ export const documentsService = {
     try {
       return present(await documentsRepository.create({
         label: label?.trim() || name, fileName: name, filePath, mimeType, size: content.length, category,
-        leaseId: leaseId ?? null, propertyId: propertyId ?? null, interventionId: interventionId ?? null, expenseId: expenseId ?? null,
+        leaseId: leaseId ?? null, propertyId: propertyId ?? null, interventionId: interventionId ?? null, expenseId: expenseId ?? null, loanId: loanId ?? null,
       }))
     } catch (err) {
       await removeFile(filePath)

@@ -91,7 +91,8 @@ export function Taxes() {
         <ul className="text-sm text-slate-600 space-y-1.5">
           <li><Link to="/expenses" className="text-indigo-600 hover:underline">Dépenses</Link> : taxe foncière, assurances, frais de gestion, copropriété.</li>
           <li><Link to="/interventions" className="text-indigo-600 hover:underline">Interventions</Link> : travaux déductibles ou à amortir.</li>
-          <li>Loyers encaissés (Loyers et quittances) ; intérêts d’emprunt avec les prêts (à venir).</li>
+          <li><Link to="/loans" className="text-indigo-600 hover:underline">Emprunts</Link> : intérêts, assurance et frais des prêts.</li>
+          <li>Loyers encaissés (Loyers et quittances).</li>
         </ul>
         <p className="text-xs text-slate-400 mt-3">Les montants à reporter (2044, micro-foncier, micro-BIC) viendront ensuite sur cette page.</p>
       </Card>

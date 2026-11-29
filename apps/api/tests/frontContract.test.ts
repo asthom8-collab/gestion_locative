@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from 'vitest'
 import { api, resetDb, prisma, createProperty, createTenant, createLease } from './helpers'
 import { DEV_USER_ID } from '../src/lib/devUser'
 import { notificationsService } from '../src/services/notifications'
+import { fakeLoanPdf } from './loanPdf'
 
 beforeEach(resetDb)
 afterAll(() => prisma.$disconnect())
@@ -152,6 +153,31 @@ describe('contrat API ↔ front', () => {
     expect(keys(i.tax)).toEqual(['amount', 'code', 'label'])
     const [doc] = (await api().get('/api/documents').expect(200)).body
     expect(keys(doc.intervention)).toEqual(['date', 'id', 'title'])
+  })
+
+  it('emprunts : champs lus par le front (liste, fiche, aperçu)', async () => {
+    const p = await createProperty()
+    const pdf = await fakeLoanPdf()
+    const preview = (await api().post('/api/loans/preview').set('Content-Type', 'application/pdf').send(pdf).expect(200)).body
+    expect(keys(preview)).toEqual(['checks', 'durationMonths', 'installments', 'label', 'lender', 'phases', 'principal', 'rate', 'reference', 'years'])
+    expect(keys(preview.years[0])).toEqual(['count', 'insurance', 'interest', 'paid', 'principal', 'remaining', 'year'])
+    expect(keys(preview.phases[0])).toEqual(['firstRank', 'label', 'months', 'rate'])
+    await api().post(`/api/loans/import?propertyId=${p.id}&fileName=t.pdf`).set('Content-Type', 'application/pdf').send(pdf).expect(201)
+    const list = (await api().get('/api/loans?year=2025').expect(200)).body
+    expect(keys(list)).toEqual(['items', 'totals', 'year', 'years'])
+    expect(keys(list.totals)).toEqual(['deductibleShare', 'insurance', 'interest', 'paid'])
+    const [l] = list.items
+    expect(keys(l)).toEqual(expect.arrayContaining(['id', 'propertyId', 'label', 'lender', 'reference', 'principal', 'durationMonths', 'rate',
+      'source', 'phases', 'notes', 'property', 'documents', 'firstDate', 'lastDate', 'count', 'totalInterest', 'year']))
+    expect(keys(l.property)).toEqual(['fiscalRegime', 'id', 'name'])
+    expect(keys(l.documents[0])).toEqual(['category', 'id', 'label', 'mimeType'])
+    expect(keys(l.year)).toEqual(['count', 'insurance', 'interest', 'paid', 'principal', 'remaining', 'share', 'tax', 'year'])
+    expect(keys(l.year.share)).toEqual(['insurance', 'interest'])
+    expect(keys(l.year.tax)).toEqual(['deductible', 'label', 'regime'])
+    const detail = (await api().get(`/api/loans/${l.id}`).expect(200)).body
+    expect(keys(detail.installments[0])).toEqual(expect.arrayContaining(['rank', 'date', 'amount', 'principal', 'interest', 'insurance', 'remaining', 'deferredInterest']))
+    const [doc] = (await api().get('/api/documents').expect(200)).body
+    expect(keys(doc.loan)).toEqual(['id', 'label'])
   })
 
   it('dépenses et régime du foyer : champs lus par le front', async () => {

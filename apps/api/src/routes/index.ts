@@ -12,6 +12,7 @@ import leaseDocumentsRouter from './leaseDocuments'
 import notificationsRouter from './notifications'
 import documentsRouter from './documents'
 import expensesRouter from './expenses'
+import loansRouter from './loans'
 import taxRouter from './tax'
 import interventionsRouter from './interventions'
 import { bankAccountsRouter, bankConnectionRouter, bankTransactionsRouter } from './bank'
@@ -36,6 +37,7 @@ router.use('/notifications', notificationsRouter)
 router.use('/documents', documentsRouter)
 router.use('/interventions', interventionsRouter)
 router.use('/expenses', expensesRouter)
+router.use('/loans', loansRouter)
 router.use('/tax', taxRouter)
 router.use('/bank-accounts', bankAccountsRouter)
 router.use('/bank-transactions', bankTransactionsRouter)

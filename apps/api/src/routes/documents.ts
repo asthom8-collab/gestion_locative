@@ -10,7 +10,7 @@ import { MAX_DOCUMENT_BYTES, documentsService } from '../services/documents'
 const router = Router()
 
 const category = z.nativeEnum(DocumentCategory)
-const listSchema = z.object({ leaseId: z.string().optional(), propertyId: z.string().optional(), interventionId: z.string().optional(), expenseId: z.string().optional(), category: category.optional() })
+const listSchema = z.object({ leaseId: z.string().optional(), propertyId: z.string().optional(), interventionId: z.string().optional(), expenseId: z.string().optional(), loanId: z.string().optional(), category: category.optional() })
 // Le fichier est envoyé brut dans le corps (Content-Type : son type) ; les métadonnées passent dans l'URL
 const uploadSchema = z.object({
   leaseId: z.string().min(1).optional(),
@@ -19,6 +19,8 @@ const uploadSchema = z.object({
   interventionId: z.string().min(1).optional(),
   // Justificatif d'une dépense du propriétaire : rattaché aussi à son bien
   expenseId: z.string().min(1).optional(),
+  // Tableau d'amortissement d'un prêt : rattaché aussi à son bien
+  loanId: z.string().min(1).optional(),
   category,
   fileName: z.string().min(1).max(255),
   label: z.string().max(200).optional(),

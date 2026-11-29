@@ -1,0 +1,360 @@
+# Guide utilisateur
+
+Ce guide présente l'application de gestion locative du point de vue du propriétaire : ce qu'elle fait, et à quoi
+sert chaque onglet du menu. La description technique est dans [ARCHITECTURE.md](ARCHITECTURE.md).
+
+> État au 2026-11-29. Pas encore disponible : les montants à déclarer (2044, micro-foncier, micro-BIC), la
+> comptabilité LMNP au réel et les états des lieux (voir [AVANCEMENT.md](AVANCEMENT.md)).
+
+## Sommaire
+
+1. [Les grandes fonctions](#1-les-grandes-fonctions)
+2. [Premiers pas](#2-premiers-pas)
+3. [Le menu, onglet par onglet](#3-le-menu-onglet-par-onglet)
+   - [Tableau de bord](#tableau-de-bord)
+   - Patrimoine : [Biens](#biens) · [Propriétaires](#propriétaires) · [Locataires](#locataires) · [Locations](#locations-et-fiche-du-bail)
+   - Finances : [Loyers et quittances](#loyers-et-quittances) · [Paiements](#paiements) · [Synchro bancaire](#synchro-bancaire) · [Charges](#charges) · [Dépenses](#dépenses) · [Emprunts](#emprunts) · [Impôts](#impôts)
+   - Gestion : [Interventions](#interventions) · [Documents](#documents)
+   - Référentiels : [Indices IRL](#indices-irl) · [Règles fiscales](#règles-fiscales)
+   - [Notifications](#notifications) · [Paramètres](#paramètres)
+4. [Le déroulé d'une année](#4-le-déroulé-dune-année)
+5. [Bon à savoir](#5-bon-à-savoir)
+
+## 1. Les grandes fonctions
+
+| Fonction | Ce que fait l'application | Onglets |
+|---|---|---|
+| **Patrimoine** | Les biens, leurs propriétaires avec leurs quotes-parts datées, les locataires et les baux. | Biens, Propriétaires, Locataires, Locations |
+| **Loyers** | Elle génère les échéances chaque mois, enregistre les encaissements et établit les quittances en PDF signées. | Loyers et quittances, Paiements |
+| **Banque** | Elle importe les relevés (CSV) ou les lit directement à la banque, puis propose de rapprocher chaque virement de son loyer. Vous validez. | Synchro bancaire |
+| **Révision du loyer** | Elle calcule le loyer révisé selon l'IRL à la date anniversaire du bail, vous prévient à l'avance et prépare l'avis en PDF. | Fiche du bail, Indices IRL, Notifications |
+| **Charges** | Elle enregistre les charges récupérables réelles et calcule la régularisation de chaque locataire au prorata de son occupation, avec le décompte en PDF. | Charges, fiche du bail |
+| **Travaux et dépenses** | Elle suit les interventions et les dépenses du propriétaire, et donne leur traitement aux impôts selon le régime. | Interventions, Dépenses, Règles fiscales |
+| **Emprunts** | Elle lit le tableau d'amortissement PDF de la banque et donne, pour chaque année, les intérêts, l'assurance et les frais, ainsi que votre part déductible. | Emprunts |
+| **Impôts** | Elle enregistre le régime du foyer (micro ou réel) par année. Le récapitulatif à déclarer est prévu ensuite. | Impôts |
+| **Documents** | Elle range les baux, diagnostics, factures, quittances et tableaux de prêt, par bien et par bail. | Documents |
+
+**Copropriété.** Un bien peut appartenir à plusieurs personnes, chacune avec sa quote-part et ses dates de
+détention. Tous les propriétaires d'un bien en voient tout le contenu et ont les mêmes droits. Les montants qui
+comptent aux impôts (charges, intérêts d'emprunt) sont répartis jour par jour selon les quotes-parts.
+
+## 2. Premiers pas
+
+1. **Connexion.** Il n'y a pas d'inscription libre : un administrateur crée votre compte avec un mot de passe
+   provisoire, à changer à la première connexion.
+2. **Paramètres.** Saisissez votre identité et votre adresse, qui figurent sur les quittances. Ajoutez votre
+   signature (une image) si vous le souhaitez, puis réglez les notifications.
+3. **Biens.** Créez vos biens. Si vous en détenez un avec d'autres personnes, indiquez les quotes-parts dans
+   **Propriétaires**.
+4. **Locataires**, puis **Locations** : créez le bail en reliant un bien vacant à un locataire.
+5. **Loyers et quittances** : « Générer le mois » crée les échéances. Le suivi d'un bail commence là.
+6. Ensuite, au fil de l'eau : encaissements (à la main ou par la banque), charges, dépenses, interventions,
+   emprunts et documents.
+
+Une démonstration est disponible sur la base de test : les biens dont le nom commence par « Démo » montrent chaque
+fonction avec des données fictives.
+
+## 3. Le menu, onglet par onglet
+
+Sur ordinateur, le menu est dans la barre latérale. Sur mobile, la barre du bas donne Accueil, Biens, Locations et
+Loyers, et le bouton « Plus » donne le reste. La cloche, en haut, mène aux notifications.
+
+### Tableau de bord
+
+C'est la vue d'ensemble du mois choisi :
+- **Indicateurs** : biens loués et vacants, revenus du mois, nombre de loyers payés.
+- **Alertes et rappels** :
+  - loyers en retard ;
+  - échéances du mois à générer ;
+  - bail qui arrive à son terme ;
+  - révision du loyer à faire ;
+  - régularisation des charges à refaire.
+
+  Chaque alerte mène à l'écran où on la traite.
+- **Suivi mensuel** : l'état de chaque échéance du mois (payée, partielle, en attente, en retard).
+
+### Biens
+
+C'est la liste de vos biens. Pour chacun, vous saisissez :
+- le nom ;
+- l'adresse ;
+- le type (appartement, maison, local commercial…) ;
+- la surface ;
+- la **nature fiscale** : location nue, Pinel ou meublé (LMNP) ;
+- le **trimestre IRL** de référence du bail.
+
+Chaque bien affiche ses propriétaires et l'historique de ses locataires, avec les périodes de vacance. Il a aussi des
+liens vers ses Documents, ses Interventions et ses Emprunts.
+
+Un bien qui a déjà eu un bail ne peut pas être supprimé, pour garder l'historique.
+
+### Propriétaires
+
+Pour chaque bien, l'écran indique qui le détient, avec quelle quote-part, et depuis ou jusqu'à quand. Chaque
+propriétaire a un statut : actuel, ancien ou à venir. « Modifier » permet de :
+- ajouter un copropriétaire (il doit avoir un compte) ;
+- changer les quotes-parts ;
+- dater une vente ou une donation.
+
+À chaque date, la somme des quotes-parts doit faire 100 %, sans trou ni chevauchement. Vous ne pouvez pas vous
+retirer vous-même d'un bien. Un ancien propriétaire garde l'accès à l'historique.
+
+Les quotes-parts servent :
+- aux quittances : tous les bailleurs y figurent, à la date de la période ;
+- à la répartition des charges et des intérêts d'emprunt ;
+- plus tard, au récapitulatif des impôts.
+
+### Locataires
+
+Il y a deux onglets : **En cours** et **Anciens et sans bail**. Pour chaque locataire : nom, prénom, e-mail,
+téléphone, et l'historique de ses baux. Un locataire qui a eu un bail ne peut pas être supprimé.
+
+### Locations et fiche du bail
+
+**Locations** liste les baux. « Nouveau bail » relie un bien vacant à un locataire. Le formulaire demande :
+- le type de bail ;
+- la date de début ;
+- le loyer hors charges et la provision sur charges ;
+- le jour d'échéance du loyer, entre le 1 et le 28.
+
+Un bien n'a qu'un bail actif à la fois.
+
+La **fiche du bail** (clic sur un bail) contient :
+- **Conditions** du bail. « Modifier le bail » change :
+  - le loyer et les charges, qui ne s'appliquent qu'aux échéances générées ensuite ;
+  - l'IRL de référence ;
+  - le **libellé du virement**, c'est-à-dire le texte qui apparaît sur le virement du locataire et sert au
+    rapprochement bancaire.
+- **Révision du loyer (IRL)**. Elle est possible une fois par an, à partir de la date anniversaire. L'application
+  propose le loyer maximum (loyer × nouvel IRL / IRL de référence) ; vous pouvez appliquer moins. L'avis de révision
+  se télécharge en PDF. Les échéances non payées concernées sont recalculées, au prorata si la révision tombe en
+  cours de mois. Seule la dernière révision peut être annulée.
+- **Régularisation des charges**. Elle se fait une fois par an, à partir des charges réelles saisies dans Charges.
+  L'application calcule :
+  - la part du locataire, selon les jours occupés ;
+  - les provisions déjà versées ;
+  - le solde à réclamer ou à rembourser.
+
+  Elle suggère aussi une nouvelle provision mensuelle, et le décompte se télécharge en PDF. Si une charge change
+  après coup, un bandeau « Régularisation à refaire » apparaît, avec « Voir et mettre à jour ».
+- **Échéances et quittances** du bail, année par année.
+- **Interventions pendant le bail** et **Documents du bail**.
+- **Résilier le bail** : vous indiquez la date de fin, incluse. Le dernier mois est compté au prorata.
+
+### Loyers et quittances
+
+C'est l'écran du mois, avec les flèches « Mois précédent » et « Mois suivant » :
+- **Générer le mois** crée une échéance pour chaque bail actif. Le montant est calculé au prorata si le bail
+  commence ou finit dans le mois. Les montants sont ensuite figés.
+- **Indicateurs** : attendu, encaissé, impayés.
+- **Encaisser** : vous saisissez la date et le montant reçu. Un montant inférieur donne un **paiement partiel**.
+  « Modifier le paiement » et l'annulation restent possibles, sauf pour un paiement qui vient de la banque : il faut
+  alors le défaire dans Synchro bancaire.
+- **Établir la quittance** : seulement pour un loyer payé en entier, et si l'adresse de chaque propriétaire est
+  renseignée. Le PDF comprend tous les bailleurs, avec leur signature ou un espace pour signer. Modifier ou annuler
+  le paiement supprime la quittance.
+
+Une échéance non payée dont la date est passée apparaît **en retard**.
+
+### Paiements
+
+Ce sont les encaissements de l'année, avec un filtre par bien et les indicateurs attendu, encaissé, reste à encaisser
+et nombre de loyers. Deux vues :
+- les encaissements, exportables en CSV ;
+- **À relancer** : les loyers en retard et les paiements partiels.
+
+### Synchro bancaire
+
+C'est le rapprochement entre les opérations du compte bancaire et les loyers. **L'application propose, vous
+validez** : rien n'est rapproché sans votre accord.
+
+- **Comptes** : un compte peut être renommé ou supprimé. Il y a deux façons d'y faire entrer les opérations :
+  - **Importer un relevé CSV**. Le format est reconnu automatiquement, et réimporter un relevé qui chevauche le
+    précédent ne crée pas de doublon.
+  - **Connecter la banque** :
+    1. vous choisissez votre banque ;
+    2. vous donnez votre accord sur le site de la banque ;
+    3. vous recopiez l'adresse de retour ;
+    4. vous choisissez le compte.
+
+    Les opérations sont ensuite relevées toutes les 12 heures, ou à la demande. L'accord expire au bout de 180
+    jours ; une alerte prévient avant l'échéance.
+- **À rapprocher** : l'application associe chaque encaissement à l'échéance qui lui correspond le mieux. Elle tient
+  compte du montant, du libellé du virement du bail ou du nom du locataire, et de la date. Ce qu'elle peut faire :
+  - **Tout valider** traite les correspondances sûres, après une liste de contrôle où vous pouvez décocher des
+    lignes.
+  - Un virement groupé peut être réparti sur plusieurs échéances.
+  - « Autre échéance… » sert à choisir vous-même l'échéance et le montant.
+  - « Ignorer » écarte une opération qui n'est pas un loyer.
+- **Rapprochés** : ce qui a été validé. « Défaire » annule un rapprochement.
+- **Ignorés** et **Débits** : ce qui n'est pas un loyer.
+
+L'import ne crée d'échéances que pour les baux déjà suivis dans Loyers : un vieux relevé ne fait pas apparaître de
+faux retards.
+
+### Charges
+
+Ce sont les charges récupérables réelles de l'année, par bien : eau, ordures ménagères, entretien des parties
+communes… Chaque charge a un libellé, un montant et une période, soit l'année entière, soit un trimestre.
+
+- Elles alimentent la **régularisation** de chaque bail (voir la fiche du bail). Le locataire paie selon ses jours
+  d'occupation ; la vacance reste au bailleur.
+- Si le bien a changé de propriétaire en cours d'année, la charge est répartie entre les propriétaires selon les
+  jours de détention. Mieux vaut alors saisir les charges par trimestre.
+- Un badge signale une régularisation à refaire, avec un lien vers le bail concerné.
+
+### Dépenses
+
+Ce sont les dépenses du propriétaire, hors travaux. Pour chaque dépense : catégorie, montant, date et bien. Le
+justificatif peut être joint ; il est rangé dans les documents du bien.
+
+Les catégories :
+- **Taxe foncière** : indiquez la part non déductible, la taxe d'enlèvement des ordures ménagères (TEOM) ;
+- **Assurance du bien** : propriétaire non occupant (PNO), loyers impayés ;
+- **Frais de gestion** : agence, comptable, frais de procédure ;
+- **Charges de copropriété** : indiquez la part récupérable sur le locataire, non déductible ;
+- **Assurance emprunteur** souscrite à part de la banque ;
+- **Autre**.
+
+L'écran propose des filtres (bien, catégorie, année) et trois totaux : payé, déductible, part non déductible. Le
+**traitement fiscal** de chaque dépense dépend du régime de votre foyer l'année de la dépense :
+- déductible des revenus fonciers ou charge du meublé, au réel ;
+- rien, au micro.
+
+### Emprunts
+
+Ce sont les prêts qui financent vos biens. Un bien peut en avoir plusieurs (prêt principal, PTZ…).
+
+- **Importer un tableau** :
+  1. vous choisissez le bien financé et le tableau d'amortissement en PDF de la banque ;
+  2. l'application montre ce qu'elle a lu : banque, référence, montant, taux, phases (préfinancement, différé,
+     amortissement) et cumul par année ;
+  3. vous enregistrez.
+
+  L'application fait d'abord ses **contrôles** : rangs qui se suivent, capital restant dû cohérent, totaux d'intérêts
+  de chaque période égaux à la somme des lignes. Une erreur bloque l'enregistrement ; un avertissement le laisse
+  passer. Le PDF est rangé dans les documents du bien. Les noms des emprunteurs ne sont pas lus.
+- **Saisir un prêt sans tableau** : pour un prêt à taux fixe, sans PDF. Vous saisissez le montant, le taux, la durée,
+  la première échéance et l'assurance mensuelle. L'application affiche l'échéance qu'elle calcule et crée les
+  échéances. L'import du tableau reste plus juste.
+- **Filtres** : bien et année. **Totaux de l'année** : intérêts, assurance et frais, et **votre part
+  déductible**.
+- **Fiche du prêt** :
+  - les caractéristiques ;
+  - le tableau par année : échéances, intérêts, assurance et frais, capital remboursé, restant dû au 31/12, votre part
+    déductible ;
+  - le lien vers le PDF ;
+  - Modifier ;
+  - Supprimer ;
+  - **Nouveau tableau** : quand la banque envoie un tableau révisé (renégociation, remboursement anticipé), il
+    remplace les échéances.
+
+Chaque échéance compte pour l'année de sa date. Votre part suit votre quote-part dans le bien à cette date. Les
+intérêts, l'assurance et les frais ne se déduisent qu'au réel. L'assurance emprunteur souscrite hors de la banque se
+note dans Dépenses.
+
+### Impôts
+
+- **Régime de votre foyer fiscal**, par année de revenus. Il se choisit séparément pour les **revenus fonciers**
+  (micro-foncier ou réel) et pour la **location meublée** (micro-BIC ou réel). Le choix vaut pour les années
+  suivantes, jusqu'au prochain changement. Sans choix, l'application retient le réel en foncier et le micro-BIC en
+  meublé.
+- **Avertissements**, par exemple un bien Pinel avec le micro-foncier choisi : le Pinel impose le réel.
+- **Ce qui alimente la déclaration** : liens vers Dépenses, Interventions, Emprunts et Loyers.
+- **À venir** : un récapitulatif PDF, case par case, de ce que chaque foyer doit reporter (2044, micro-foncier,
+  2042-C-PRO), à hauteur de ses parts, et pour un autre copropriétaire si besoin.
+
+### Interventions
+
+Ce sont les travaux sur les biens, faits par un professionnel ou par vous-même. Chaque intervention indique :
+- le bien, et le bail en cours, proposé selon la date ;
+- le type et la date ;
+- le coût et qui le paie (propriétaire, locataire, assurance) ;
+- le statut : prévue ou faite ;
+- la **nature fiscale** : entretien, réparation, amélioration, construction ou agrandissement. Une aide explique
+  chaque nature.
+
+Les **factures et devis** se joignent à l'intervention. Pour des travaux faits vous-même, seul le coût des
+matériaux compte : votre main-d'œuvre n'est jamais déductible.
+
+L'écran propose des filtres (bien, type, année) et des totaux : dépenses à votre charge, déductible, à amortir,
+prévues. Le **traitement fiscal** se calcule selon la nature du bien et le régime de votre foyer : déductible, non
+déductible, à amortir (meublé au réel), ou rien au micro.
+
+### Documents
+
+Ce sont les documents rangés par bien et par bail :
+- **Tuiles** des biens et des baux, en cours ou terminés, avec le nombre de documents de chacun.
+- **Dossier** d'un bien ou d'un bail : documents classés par type (contrat, état des lieux, assurance, photos,
+  diagnostics, titre de propriété, taxe foncière, factures, devis, tableau d'amortissement…), avec un filtre par
+  type.
+- **Actions** : ajouter (en choisissant le type), ouvrir, télécharger, renommer, supprimer.
+
+Les justificatifs joints depuis Dépenses, Interventions et Emprunts arrivent ici aussi. Tous les propriétaires du
+bien voient ses documents.
+
+### Indices IRL
+
+C'est l'indice de référence des loyers publié par l'INSEE, qui sert aux révisions. Les valeurs sont importées
+automatiquement chaque jour. Pour chaque trimestre, l'écran donne la valeur, l'évolution sur un an, la source et la
+date de publication. « Vérifier maintenant » relance l'import. En secours, une valeur peut être saisie à la main ;
+la valeur officielle la remplace dès sa publication.
+
+### Règles fiscales
+
+C'est le référentiel de ce que l'application applique :
+- le choix micro ou réel par foyer ;
+- les natures de travaux et leur traitement selon le régime ;
+- les dépenses ;
+- les cas particuliers, comme le local commercial ou les travaux faits soi-même ;
+- les **seuils et taux par année** ;
+- les simplifications connues et les sources officielles, avec leur date de relecture.
+
+À consulter en cas de doute sur un classement.
+
+### Notifications
+
+On y accède par la cloche, qui indique le nombre de notifications non lues. Vous y trouvez :
+- les rappels avant la date anniversaire d'un bail, avec le loyer révisé maximum et votre quote-part ;
+- les alertes de régularisation à refaire.
+
+Le bloc « Prochains rappels » montre ce qui arrive. « Vérifier maintenant » relance la recherche, et « Tout marquer
+comme lu » vide la liste.
+
+### Paramètres
+
+On y accède par « Compte / Profil » :
+- **Identité du bailleur** : nom, prénom, adresse (obligatoire pour les quittances) et e-mail, qui sert d'identifiant
+  et reçoit les notifications.
+- **Signature** : une image apposée sur les quittances et les courriers. La changer ne modifie pas les quittances déjà
+  établies.
+- **Mot de passe** : le changer ferme vos autres sessions.
+- **Notifications** :
+  - le délai de prévenance avant l'anniversaire du bail (60 jours par défaut) ;
+  - l'envoi par e-mail, sur ntfy (application de notification sur téléphone) ou par SMS Free Mobile ;
+  - « Envoyer un essai ».
+- **Comptes** (administrateur seulement) : créer un compte avec un mot de passe provisoire, changer un rôle,
+  réinitialiser un mot de passe, supprimer un compte. L'administrateur ne voit pas les biens des autres.
+
+## 4. Le déroulé d'une année
+
+| Quand | Quoi | Où |
+|---|---|---|
+| Chaque début de mois | Générer les échéances du mois | Loyers et quittances |
+| Au fil du mois | Rapprocher les virements, ou encaisser à la main ; établir les quittances | Synchro bancaire, Loyers |
+| Chaque mois | Relancer les retards et les partiels | Paiements |
+| À l'anniversaire d'un bail | Réviser le loyer (rappel reçu à l'avance), envoyer l'avis | Notifications, fiche du bail |
+| À réception d'une facture | Saisir la dépense ou l'intervention, joindre le justificatif | Dépenses, Interventions |
+| En début d'année | Saisir les charges réelles de l'année passée, faire la régularisation de chaque bail, envoyer le décompte | Charges, fiche du bail |
+| Avant la déclaration | Vérifier le régime du foyer ; importer le tableau de prêt à jour ; contrôler dépenses et intérêts de l'année | Impôts, Emprunts, Dépenses |
+
+## 5. Bon à savoir
+
+- **Rien n'est rapproché ni déclaré sans vous** : l'application propose, vous validez.
+- **Chacun voit son régime.** Le traitement fiscal affiché est celui du foyer de la personne connectée, si bien que
+  deux copropriétaires peuvent voir des montants différents.
+- **Les montants générés sont figés.** Changer le loyer d'un bail ne modifie pas les échéances déjà générées, sauf
+  lors d'une révision IRL, qui recalcule les échéances non payées.
+- **Les erreurs s'affichent à l'écran**, en haut de la page ou dans la fenêtre ouverte, qui reste ouverte pour
+  corriger la saisie.
+- **Compte bloqué** : un administrateur peut réinitialiser le mot de passe (voir CLAUDE.md, `reset-password`).

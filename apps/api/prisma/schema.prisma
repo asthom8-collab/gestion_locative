@@ -109,6 +109,7 @@ model Property {
   documents     Document[]
   interventions Intervention[]
   expenses      Expense[]
+  loans         Loan[]
 }
 
 model Ownership {
@@ -407,6 +408,7 @@ enum DocumentCategory {
   PROPERTY_TAX // taxe foncière
   INVOICE // facture (travaux, entretien)
   QUOTE // devis
+  LOAN_SCHEDULE // tableau d'amortissement d'un prêt
   OTHER
 }
 
@@ -431,12 +433,16 @@ model Document {
   // Justificatif d'une dépense du propriétaire (rattaché aussi à son bien) ; gardé si la dépense est supprimée
   expenseId      String?
   expense        Expense?         @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  // Tableau d'amortissement d'un prêt (rattaché aussi à son bien) ; gardé si le prêt est supprimé
+  loanId         String?
+  loan           Loan?            @relation(fields: [loanId], references: [id], onDelete: SetNull)
   createdAt      DateTime         @default(now())
 
   @@index([leaseId])
   @@index([propertyId])
   @@index([interventionId])
   @@index([expenseId])
+  @@index([loanId])
 }
 
 // ─────────────────────────────────────────
@@ -539,6 +545,57 @@ model Expense {
   documents Document[]
 
   @@index([propertyId, date])
+}
+
+// ─────────────────────────────────────────
+// EMPRUNTS (intérêts et frais déductibles au réel)
+// ─────────────────────────────────────────
+
+enum LoanSource {
+  PDF // tableau d'amortissement importé
+  MANUAL // échéancier calculé à partir des caractéristiques saisies
+}
+
+// Prêt finançant un bien ; ses échéances donnent, par année, les intérêts, les frais et l'assurance payés
+model Loan {
+  id             String     @id @default(cuid())
+  property       Property   @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId     String
+  label          String // nom du produit (« PTZ », « Prêt immobilier »…)
+  lender         String?
+  reference      String? // n° de crédit
+  principal      Float // montant emprunté
+  durationMonths Int?
+  rate           Float? // taux nominal annuel en %, de la phase d'amortissement
+  source         LoanSource
+  // Phases du tableau importé : [{ label, months, rate, firstRank }]
+  phases         Json?
+  notes          String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  installments LoanInstallment[]
+  documents    Document[]
+
+  @@index([propertyId])
+}
+
+// Échéance d'un prêt, comptée l'année de sa date
+model LoanInstallment {
+  id               String   @id @default(cuid())
+  loan             Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  loanId           String
+  rank             Int
+  date             DateTime
+  amount           Float // montant prélevé (capital + intérêts + accessoires)
+  principal        Float // capital amorti
+  interest         Float
+  insurance        Float    @default(0) // assurance et accessoires prélevés par la banque (frais de dossier, garantie…)
+  remaining        Float // capital restant dû après l'échéance
+  deferredInterest Float    @default(0) // intérêts compensés ou reportés (non payés à cette échéance)
+
+  @@unique([loanId, rank])
+  @@index([loanId, date])
 }
 
 // ─────────────────────────────────────────

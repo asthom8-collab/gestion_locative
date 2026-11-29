@@ -12,7 +12,8 @@
     "demo:banque": "ts-node --transpile-only prisma/demo-banque.ts",
     "demo:interventions": "ts-node --transpile-only prisma/demo-interventions.ts",
     "demo:depenses": "ts-node --transpile-only prisma/demo-depenses.ts",
-    "demo": "npm run -s demo:regularisation && npm run -s demo:paiements-documents && npm run -s demo:banque && npm run -s demo:interventions && npm run -s demo:depenses",
+    "demo:emprunts": "ts-node --transpile-only prisma/demo-emprunts.ts",
+    "demo": "npm run -s demo:regularisation && npm run -s demo:paiements-documents && npm run -s demo:banque && npm run -s demo:interventions && npm run -s demo:depenses && npm run -s demo:emprunts",
     "reset-password": "ts-node --transpile-only prisma/reset-password.ts",
     "prisma:studio": "prisma studio",
     "test": "vitest run",
@@ -23,6 +24,7 @@
     "bcrypt": "^5.1.1",
     "express": "^4.19.2",
     "nodemailer": "^6.10.1",
+    "pdfjs-dist": "^3.11.174",
     "pdfkit": "^0.15.2",
     "winston": "^3.13.0",
     "zod": "^3.23.8"

@@ -5,6 +5,7 @@ Dépôt : https://github.com/asthom8-collab/gestion_locative (branche `main`).
 
 **L'avancement, les décisions et la suite du projet sont dans @docs/AVANCEMENT.md (point de reprise court, à garder bref) : à lire en début de session et à mettre à jour en fin de session. Le détail des phases livrées et le journal sont dans `docs/HISTORIQUE.md` (non chargé, à consulter au besoin).**
 Le dossier d'architecture technique (API, modèle de données, règles métier, tests) est dans `docs/ARCHITECTURE.md` : à mettre à jour à chaque changement de structure (migration, route, composant transverse).
+Le guide utilisateur (grandes fonctions, chaque onglet du menu) est dans `docs/GUIDE-UTILISATEUR.md` : à mettre à jour à chaque fonctionnalité livrée ou écran modifié.
 
 ## Mode de fonctionnement (convenu le 2026-11-18)
 

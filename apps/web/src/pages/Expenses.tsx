@@ -74,7 +74,8 @@ export function Expenses() {
       <p className="text-xs text-slate-400 mt-3">
         Chaque dépense compte l’année de son paiement. Ce qui se déduit dépend de la nature du bien et du régime de votre foyer
         (<Link to="/taxes" className="text-indigo-600 hover:underline">Impôts</Link>). Les travaux se notent dans les{' '}
-        <Link to="/interventions" className="text-indigo-600 hover:underline">interventions</Link>, les intérêts d’emprunt viendront avec les prêts.
+        <Link to="/interventions" className="text-indigo-600 hover:underline">interventions</Link>, les intérêts d’emprunt dans les{' '}
+        <Link to="/loans" className="text-indigo-600 hover:underline">emprunts</Link>.
       </p>
 
       {adding && <ExpenseModal defaults={{ propertyId }} onClose={() => setAdding(false)} />}

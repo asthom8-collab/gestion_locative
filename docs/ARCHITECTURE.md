@@ -87,11 +87,16 @@ middlewares/   validate, errorHandler (AppError → JSON { error }, zod → 400 
 | `POST /api/notifications/check` | Lance tout de suite la recherche des rappels (tous les baux, idempotent) ; renvoie `{ created, upcoming }` |
 | `POST /api/notifications/test` | Message d'essai sur tous les canaux ; résultat par canal (`sent`, `disabled`, `not_configured`, `{error}`) |
 | `GET /api/documents?leaseId&propertyId&interventionId&category` | Documents visibles (bail ou bien de l'utilisateur), du plus récent au plus ancien ; avec `propertyId`, ceux du bien **et** de ses baux. Avec `property`, `lease` (bien, locataire) et `intervention` (`id`, `title`, `date`), sans le chemin sur le disque |
-| `POST /api/documents?leaseId\|propertyId\|interventionId&category&fileName[&label]` | Envoi d'un fichier **brut** dans le corps (`Content-Type` = son type), 15 Mo au plus (413). Exactement un rattachement (400) ; avec `interventionId` (facture, devis), le document est rattaché au bien de l'intervention. Types acceptés : PDF, JPEG, PNG, WebP, HEIC, Word, Excel, OpenDocument (415 sinon) ; signature binaire vérifiée (400 si le contenu ne correspond pas) |
+| `POST /api/documents?leaseId\|propertyId\|interventionId\|expenseId\|loanId&category&fileName[&label]` | Envoi d'un fichier **brut** dans le corps (`Content-Type` = son type), 15 Mo au plus (413). Exactement un rattachement (400) ; avec `interventionId` (facture, devis), le document est rattaché au bien de l'intervention. Types acceptés : PDF, JPEG, PNG, WebP, HEIC, Word, Excel, OpenDocument (415 sinon) ; signature binaire vérifiée (400 si le contenu ne correspond pas) |
 | `PATCH /api/documents/:id {label?, category?}`, `DELETE /api/documents/:id` | Renomme ou change le type ; supprime la ligne et le fichier |
 | `GET /api/documents/:id/file[?download]` | Le fichier : affiché (PDF, images courantes) ou téléchargé (autres types, ou `?download`), nom accentué (RFC 6266), `nosniff`, `no-store` |
 | `GET /api/interventions?propertyId&leaseId&kind&year` | Interventions (travaux) des biens de l'utilisateur, récentes d'abord : `{items, totals{ownerCost, deductible, depreciable, planned}, years}`. Chaque intervention avec `property` (`fiscalRegime`), `lease.tenant`, `documents` (factures, devis) et `tax{code, label, amount}` (§ 5) |
 | `GET /api/expenses?propertyId&category&year` | Dépenses du propriétaire hors travaux : `{items, totals{paid, deductible, nonDeductible}, years}`. Chaque dépense avec `property`, `documents` (justificatifs) et `tax{code, label, amount}` (§ 5) |
+| `GET /api/loans?propertyId&year` | Prêts des biens de l'utilisateur avec les chiffres de l'année (`year`, par défaut l'année en cours ; `null` sans échéance) : `{year, items, totals{paid, interest, insurance, deductibleShare}, years}`. Chaque prêt avec `property`, `documents`, `firstDate`, `lastDate`, `count`, `totalInterest`, sans les échéances |
+| `GET /api/loans/:id` | Fiche : `installments` et `years[]` (`paid, principal, interest, insurance, remaining, count, share{interest, insurance}, tax{regime, deductible, label}`) |
+| `POST /api/loans/preview` | PDF **brut** dans le corps (15 Mo) : lecture et contrôles, **rien n'est enregistré** (`label, lender, reference, principal, durationMonths, rate, phases, installments, checks[{level, message}], years`). 415 si ce n'est pas un PDF, 422 si illisible ou non reconnu |
+| `POST /api/loans/import?propertyId&fileName[&label][&replace]` | Import : prêt, échéances et PDF rangé dans les documents du bien (`LOAN_SCHEDULE`, `Document.loanId`). 422 si un contrôle est en erreur, 409 si un prêt de même n° de crédit existe sur le bien ; `replace=<id>` remplace les échéances d'un prêt existant (révision, remboursement anticipé), l'ancien PDF reste |
+| `POST /api/loans`, `PATCH/DELETE /api/loans/:id` | Saisie manuelle `{propertyId, label, lender?, reference?, principal, rate, durationMonths, firstDate, monthlyInsurance?, notes?}` (échéancier calculé) ; modification du nom, de la banque, du n°, des notes ; suppression (échéances supprimées, PDF gardé dans les documents du bien) |
 | `POST /api/expenses`, `GET/PATCH/DELETE /api/expenses/:id` | Création `{propertyId, category, label, date, amount, nonDeductibleAmount?, notes?}` (part non déductible > montant : 400), lecture, modification (le bien ne change pas), suppression (justificatifs gardés dans les documents du bien) |
 | `GET /api/tax/profile`, `PUT/DELETE /api/tax/profile/:year` | Régime du foyer de l'utilisateur : `{profiles[{year, landRegime, furnishedRegime}], defaults, warnings}` ; un choix par année, valable pour les suivantes |
 | `GET /api/tax/parameters` | Seuils et taux par année de revenus (`lib/taxParameters.ts`), dernière année relue reprise `confirmed: false` |
@@ -166,6 +171,9 @@ erDiagram
   Intervention |o--o{ Document : "factures, devis"
   Property ||--o{ Expense : "dépenses"
   Expense |o--o{ Document : "justificatifs"
+  Property ||--o{ Loan : "emprunts"
+  Loan ||--o{ LoanInstallment : "échéances"
+  Loan |o--o{ Document : "tableau PDF"
   User ||--o{ TaxProfile : "régime du foyer"
   Lease ||--o{ Inventory : "états des lieux"
   Inventory ||--o{ InventoryRoom : ""
@@ -337,6 +345,25 @@ erDiagram
     float amount
     float nonDeductibleAmount
   }
+  Loan {
+    string propertyId FK
+    string label
+    string reference "n° de crédit"
+    float principal
+    float rate "phase d'amortissement"
+    LoanSource source "PDF, MANUAL"
+    json phases
+  }
+  LoanInstallment {
+    string loanId FK
+    int rank "unique par prêt"
+    datetime date
+    float amount
+    float principal
+    float interest
+    float insurance "assurance et accessoires"
+    float remaining
+  }
   TaxProfile {
     string userId FK
     int year "à partir de"
@@ -385,6 +412,7 @@ erDiagram
 | Document | Fichiers rattachés à un bail **ou** à un bien (contrainte `Document_owner_check`), dans `storage/documents/` ; `tenantId` prévu pour le dossier locataire, pas encore utilisé | US-04 | oui |
 | Intervention | Travaux d'un bien (bail facultatif) : type, état, réalisée par, payée par, nature fiscale ; supprimée avec le bien (cascade), bail détaché s'il disparaît ; factures et devis dans `Document.interventionId` (gardés, lien retiré, si l'intervention est supprimée) | interventions | oui |
 | Expense | Dépense du propriétaire hors travaux (taxe foncière, assurances, gestion, copropriété, assurance emprunteur), comptée l'année du paiement, avec sa part non déductible ; supprimée avec le bien ; justificatifs dans `Document.expenseId` (gardés si la dépense est supprimée) | impôts (lot 1) | oui |
+| Loan, LoanInstallment | Prêt d'un bien (importé d'un tableau d'amortissement PDF ou saisi) et ses échéances, comptées l'année de leur date ; supprimés avec le bien ; tableau PDF dans `Document.loanId` (gardé si le prêt est supprimé). Migration `20261129115801_emprunts` | impôts (lot 2) | oui |
 | TaxProfile | Choix micro / réel du foyer d'un utilisateur à partir d'une année, en revenus fonciers et en meublé ; unique par `(userId, year)` | impôts (lot 1) | oui |
 | Inventory, InventoryRoom, InventoryElement, InventoryPhoto | États des lieux d'entrée et de sortie | US-22 à 25 | non |
 
@@ -501,6 +529,18 @@ Il faudra une migration au moment de faire l'écran concerné :
 - **Dépenses** (`lib/expenseTax.ts`) : au réel, déductibles (foncier) ou en charges (meublé) hors part non déductible
   (TEOM, charges récupérables) ; au micro, rien. Seuils et taux par année : `lib/taxParameters.ts` (à relire chaque
   année ; une année absente reprend la dernière, « à confirmer »). Exemple en base : `npm run demo:depenses`.
+- **Emprunts** : lecture du « Plan de remboursement » PDF (`lib/loanSchedulePdf.ts`, pdfjs 3 en CommonJS) : texte
+  regroupé par ligne, colonnes repérées par la position des titres de l'en-tête (`RANG … MONTANT REPORT.`), morceaux
+  recollés par colonne (milliers coupés), phases (`Phase …, Durée N Mois` puis `Taux x%`), montant et durée du prêt ;
+  la ligne « Client » (noms des emprunteurs) n'est jamais lue. **Contrôles** : rangs qui se suivent, capital restant dû
+  d'une ligne à l'autre, chaque « Total des intérêts de la période » égal à la somme des intérêts lus (erreurs :
+  import refusé) ; montant = capital + intérêts + accessoires, capital remboursé = montant du prêt, rien dû à la fin
+  (avertissements). Saisie manuelle (`lib/loanSchedule.ts`) : échéances constantes à taux fixe, dernière ajustée.
+  Par année civile : intérêts, assurance et accessoires (frais de dossier, garantie, assurance prélevée par la
+  banque), capital ; **part de l'utilisateur** échéance par échéance selon sa quote-part datée ; déductibles au réel
+  seulement (`regimeFor`), rien au micro. L'assurance emprunteur souscrite à part est une dépense (`BORROWER_INSURANCE`).
+  À reprendre au lot 3 : intérêts payés avant la mise en location (préfinancement d'une VEFA), report sur la 2044 (l. 250).
+  Exemple en base : `npm run demo:emprunts` (tableau PDF fictif importé, prêt saisi).
 - **Interventions** (`lib/interventionTax.ts`) : traitement fiscal calculé à la lecture selon la nature du bien, le
   régime du foyer et `fiscalNature`. Prévue, ou payée par le locataire ou l'assurance : rien (`NONE`). Location nue et Pinel : entretien,
   réparation et amélioration déductibles (`DEDUCTIBLE`), construction / agrandissement non (`NOT_DEDUCTIBLE`), ni
@@ -557,6 +597,7 @@ src/components/icons.tsx   point d'entrée unique des icônes lucide-react
 | `/interventions?property&kind&year` | Interventions : filtres (bien, type, année), totaux, liste avec traitement fiscal, factures et devis (ajout rattaché), fenêtre de saisie (`components/interventions/InterventionModal` : bail en cours proposé selon la date, aide sur la nature fiscale et les travaux faits soi-même). Lien « Interventions » sur chaque bien, bloc « Interventions pendant le bail » sur la fiche du bail |
 | `/expenses?property&category&year` | Dépenses : filtres, totaux (payé, déductible, part non déductible), liste avec traitement fiscal et justificatifs (ajout rattaché), fenêtre de saisie (`components/expenses/ExpenseModal` : aide par catégorie, part non déductible pour la taxe foncière, la copropriété et « Autre ») |
 | `/taxes` | Impôts : régime du foyer par année (micro / réel en foncier et en meublé), avertissements ; les montants à déclarer viendront ensuite |
+| `/loans?property&year` | Emprunts : filtres bien et année, totaux de l'année (intérêts, assurance et frais, part déductible), liste ; import du tableau PDF avec aperçu et contrôles (`components/loans/LoanImportModal`), saisie manuelle (`LoanManualModal`), fiche avec le cumul par année, le PDF et « Nouveau tableau » (`LoanDetailModal`) |
 | `/tax-rules` | Référentiel « Règles fiscales » : régime du foyer, natures des travaux (mêmes textes que l'aide du formulaire), tableau régime × nature, dépenses, cas particuliers, seuils par année (`GET /api/tax/parameters`), simplifications à reprendre, sources et date de relecture |
 | `/charges?year` | Charges récupérables par bien, par année ou par trimestre, répartition entre propriétaires successifs, liens vers la régularisation de chaque bail |
 | `/notifications` | Notifications (rappels de révision), avec le bloc « Prochains rappels » et le bouton « Vérifier maintenant » ; cloche avec le nombre de non lues dans la barre latérale et l'en-tête mobile |
@@ -571,7 +612,7 @@ Toutes les erreurs de l'API (400, 404, 409) s'affichent à l'écran (`ErrorAlert
 action de liste, dans la fenêtre pour un formulaire (qui reste alors ouvert).
 
 Le menu (`components/layout/nav.ts`) suit les groupes de la maquette : Tableau de bord / Patrimoine / Finances
-(dont Dépenses et Impôts), Gestion (Interventions, Documents), Référentiels (Indices IRL, Règles fiscales). Les écrans des phases suivantes y seront ajoutés au fur et à mesure.
+(dont Dépenses, Emprunts et Impôts), Gestion (Interventions, Documents), Référentiels (Indices IRL, Règles fiscales). Les écrans des phases suivantes y seront ajoutés au fur et à mesure.
 
 ## 7. Stratégie de tests
 

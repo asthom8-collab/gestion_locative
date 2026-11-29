@@ -12,6 +12,7 @@ export const DOCUMENT_CATEGORIES: Record<DocumentCategory, string> = {
   PROPERTY_TAX: 'Taxe foncière',
   INVOICE: 'Facture (travaux, entretien)',
   QUOTE: 'Devis',
+  LOAN_SCHEDULE: 'Tableau d’amortissement',
   OTHER: 'Autre',
 }
 

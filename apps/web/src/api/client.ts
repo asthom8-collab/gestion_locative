@@ -84,6 +84,20 @@ export const api = {
       request<T.Intervention>(`/interventions/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: (id: string) => request<void>(`/interventions/${id}`, { method: 'DELETE' }),
   },
+  loans: {
+    list: (filter: T.LoanFilter = {}) => request<T.LoanList>(`/loans${query({ ...filter, year: filter.year?.toString() })}`),
+    get: (id: string) => request<T.Loan>(`/loans/${id}`),
+    /** Lecture du PDF sans rien enregistrer */
+    preview: (file: File) => request<T.LoanPreview>('/loans/preview', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file }),
+    /** replace : nouveau tableau d'un prêt déjà enregistré */
+    import: (p: { propertyId: string; file: File; label?: string; replace?: string }) =>
+      request<T.Loan>(`/loans/import${query({ propertyId: p.propertyId, fileName: p.file.name, label: p.label, replace: p.replace })}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: p.file,
+      }),
+    create: (data: T.ManualLoanInput) => request<T.Loan>('/loans', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: string, data: T.LoanUpdate) => request<T.Loan>(`/loans/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    delete: (id: string) => request<void>(`/loans/${id}`, { method: 'DELETE' }),
+  },
   expenses: {
     list: (filter: T.ExpenseFilter = {}) => request<T.ExpenseList>(`/expenses${query({ ...filter, year: filter.year?.toString() })}`),
     create: (data: T.ExpenseInput) => request<T.Expense>('/expenses', { method: 'POST', body: JSON.stringify(data) }),

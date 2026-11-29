@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { LayoutDashboard, Building2, Users, FileSignature, Receipt, UserCircle2, Wallet, KeyRound, TrendingUp, CreditCard, Paperclip, Landmark, Wrench, Scale, Calculator, BadgeEuro } from '../icons'
+import { LayoutDashboard, Building2, Users, FileSignature, Receipt, UserCircle2, Wallet, KeyRound, TrendingUp, CreditCard, Paperclip, Landmark, Wrench, Scale, Calculator, BadgeEuro, PiggyBank } from '../icons'
 
 export interface NavItem { to: string; label: string; short?: string; Icon: LucideIcon; end?: boolean }
 
@@ -24,6 +24,7 @@ export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
       { to: '/bank', label: 'Synchro bancaire', short: 'Banque', Icon: Landmark },
       { to: '/charges', label: 'Charges', Icon: Wallet },
       { to: '/expenses', label: 'Dépenses', Icon: BadgeEuro },
+      { to: '/loans', label: 'Emprunts', Icon: PiggyBank },
       { to: '/taxes', label: 'Impôts', Icon: Calculator },
     ],
   },
