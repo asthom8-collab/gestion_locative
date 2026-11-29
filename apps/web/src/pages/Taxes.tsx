@@ -9,12 +9,14 @@ import { ErrorAlert } from '../components/ui/ErrorAlert'
 import { Field, inputCls } from '../components/ui/Field'
 import { Choice } from '../components/ui/Choice'
 import { AlertCircle, Trash2, ChevronRight } from '../components/icons'
+import { TaxReturnSection } from '../components/tax/TaxReturnSection'
+import { HouseholdCard } from '../components/tax/HouseholdCard'
 import type { TaxRegime } from '../types'
 
 const LAND: Record<TaxRegime, string> = { MICRO: 'Micro-foncier', REAL: 'Réel (2044)' }
 const FURNISHED: Record<TaxRegime, string> = { MICRO: 'Micro-BIC', REAL: 'Réel (liasse 2031)' }
 
-/** Impôts : régime du foyer par année (les déclarations viendront ensuite sur cette page). */
+/** Impôts : déclaration de l'année (cases, colonnes de la 2044, PDF), foyer fiscal, régime du foyer par année. */
 export function Taxes() {
   const { data } = useTaxProfile()
   const setM = useSetTaxProfile()
@@ -39,14 +41,17 @@ export function Taxes() {
 
   return (
     <div>
-      <PageHeader title="Impôts" subtitle="Régime de votre foyer, puis les montants à déclarer chaque année" />
+      <PageHeader title="Impôts" subtitle="Les montants à déclarer chaque année, le régime et le foyer fiscal" />
+
+      <TaxReturnSection />
+      <HouseholdCard />
 
       <Card className="p-5 mb-4">
         <h3 className="font-semibold tracking-tight mb-1">Régime de votre foyer fiscal</h3>
         <p className="text-sm text-slate-600 mb-3">
           Le choix micro ou réel vaut pour tout le foyer, pas bien par bien : un pour les revenus fonciers (location nue, Pinel),
           un pour les meublés. Il s’applique à partir de l’année choisie, et aux suivantes jusqu’au prochain changement. Le Pinel
-          impose le réel. Sans choix : réel en location nue, micro-BIC en meublé. Chaque copropriétaire choisit pour son foyer.
+          impose le réel. Sans choix : réel en location nue, micro-BIC en meublé. Chaque copropriétaire choisit pour son foyer ; dans un foyer de deux comptes, c’est le choix du déclarant 1.
         </p>
         {data?.warnings.map(w => (
           <div key={w} className="flex gap-2 items-start text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">
@@ -84,17 +89,6 @@ export function Taxes() {
           <Choice<TaxRegime> label="Location meublée" value={furnishedValue} options={FURNISHED} onChange={setFurnished} />
           <Button onClick={save} disabled={setM.isPending}>{current ? `Modifier le choix ${year}` : `Enregistrer à partir de ${year}`}</Button>
         </div>
-      </Card>
-
-      <Card className="p-5 mb-4">
-        <h3 className="font-semibold tracking-tight mb-1">Ce qui alimente la déclaration</h3>
-        <ul className="text-sm text-slate-600 space-y-1.5">
-          <li><Link to="/expenses" className="text-indigo-600 hover:underline">Dépenses</Link> : taxe foncière, assurances, frais de gestion, copropriété.</li>
-          <li><Link to="/interventions" className="text-indigo-600 hover:underline">Interventions</Link> : travaux déductibles ou à amortir.</li>
-          <li><Link to="/loans" className="text-indigo-600 hover:underline">Emprunts</Link> : intérêts, assurance et frais des prêts.</li>
-          <li>Loyers encaissés (Loyers et quittances).</li>
-        </ul>
-        <p className="text-xs text-slate-400 mt-3">Les montants à reporter (2044, micro-foncier, micro-BIC) viendront ensuite sur cette page.</p>
       </Card>
 
       <Link to="/tax-rules" className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline">Règles fiscales et seuils de l’année<ChevronRight size={15} /></Link>

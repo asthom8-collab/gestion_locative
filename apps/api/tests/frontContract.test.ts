@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest'
-import { api, resetDb, prisma, createProperty, createTenant, createLease } from './helpers'
+import { api, resetDb, prisma, createProperty, createTenant, createLease, createUser } from './helpers'
 import { DEV_USER_ID } from '../src/lib/devUser'
 import { notificationsService } from '../src/services/notifications'
 import { fakeLoanPdf } from './loanPdf'
@@ -178,6 +178,33 @@ describe('contrat API ↔ front', () => {
     expect(keys(detail.installments[0])).toEqual(expect.arrayContaining(['rank', 'date', 'amount', 'principal', 'interest', 'insurance', 'remaining', 'deferredInterest']))
     const [doc] = (await api().get('/api/documents').expect(200)).body
     expect(keys(doc.loan)).toEqual(['id', 'label'])
+  })
+
+  it('déclaration et foyer fiscal : champs lus par le front', async () => {
+    const claire = await createUser()
+    const p = await createProperty()
+    await api().post('/api/expenses').send({ propertyId: p.id, category: 'PROPERTY_TAX', label: 'TF', date: '2025-10-15T00:00:00.000Z', amount: 900 }).expect(201)
+    const r = (await api().get('/api/tax/return/2025').expect(200)).body
+    expect(keys(r)).toEqual(expect.arrayContaining(['boxes', 'furnished', 'land', 'members', 'regimes', 'scope', 'warnings', 'year']))
+    expect(keys(r.members[0])).toEqual(['declarant', 'id', 'name'])
+    expect(keys(r.regimes)).toEqual(['furnished', 'land'])
+    expect(keys(r.land)).toEqual(['deficit', 'properties', 'totals'])
+    expect(keys(r.land.totals)).toEqual(['charges', 'interest', 'receipts', 'result'])
+    expect(keys(r.land.deficit)).toEqual(['global', 'land', 'result'])
+    expect(keys(r.furnished)).toEqual(['properties', 'totals'])
+    const [col] = r.land.properties
+    expect(keys(col)).toEqual(['kind', 'lines', 'property', 'receiptsByMember', 'regime', 'rented', 'result', 'share', 'warnings'])
+    expect(keys(col.property)).toEqual(['address', 'city', 'id', 'name', 'nature', 'type', 'zipCode'])
+    const tf = col.lines.find((l: { code: string }) => l.code === '227')
+    expect(keys(tf)).toEqual(['amount', 'code', 'items', 'label'])
+    expect(keys(tf.items[0])).toEqual(['amount', 'date', 'label', 'share'])
+    expect(keys(r.boxes[0])).toEqual(['amount', 'box', 'form', 'label'])
+    expect(keys((await api().get('/api/tax/return/people').expect(200)).body)).toEqual(['coOwners', 'household'])
+    expect((await api().get('/api/tax/household').expect(200)).body).toEqual({ status: 'NONE' })
+    const inv = (await api().post('/api/tax/household/invite').send({ email: 'claire@local.dev' }).expect(201)).body
+    expect(keys(inv)).toEqual(['acceptedAt', 'declarant', 'id', 'partner', 'status'])
+    expect(keys(inv.partner)).toEqual(['email', 'id', 'name'])
+    expect(claire.id).toBe(inv.partner.id)
   })
 
   it('dépenses et régime du foyer : champs lus par le front', async () => {

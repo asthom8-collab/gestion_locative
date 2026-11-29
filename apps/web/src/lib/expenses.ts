@@ -12,7 +12,7 @@ export const EXPENSE_CATEGORIES: Record<ExpenseCategory, { label: string; hint: 
   CONDO_FEES: {
     label: 'Charges de copropriété', doc: 'INVOICE',
     hint: 'Provisions et appels payés au syndic dans l’année.',
-    nonDeductible: 'Charges récupérables sur le locataire, si vous les connaissez (sinon elles se régularisent l’année suivante).',
+    nonDeductible: 'Part non déductible ou récupérable sur le locataire, d’après l’arrêté des comptes du syndic : la provision se déduit en entier, cette part est réintégrée l’année suivante (2044, ligne 230).',
   },
   BORROWER_INSURANCE: { label: 'Assurance emprunteur', doc: 'INSURANCE', hint: 'Contrat à part du prêt : montant de l’attestation annuelle de l’assureur.' },
   OTHER: { label: 'Autre', doc: 'OTHER', hint: 'Autre dépense déductible du bien.', nonDeductible: 'Part non déductible, s’il y en a une.' },

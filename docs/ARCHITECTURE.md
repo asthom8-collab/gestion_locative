@@ -100,6 +100,9 @@ middlewares/   validate, errorHandler (AppError → JSON { error }, zod → 400 
 | `POST /api/expenses`, `GET/PATCH/DELETE /api/expenses/:id` | Création `{propertyId, category, label, date, amount, nonDeductibleAmount?, notes?}` (part non déductible > montant : 400), lecture, modification (le bien ne change pas), suppression (justificatifs gardés dans les documents du bien) |
 | `GET /api/tax/profile`, `PUT/DELETE /api/tax/profile/:year` | Régime du foyer de l'utilisateur : `{profiles[{year, landRegime, furnishedRegime}], defaults, warnings}` ; un choix par année, valable pour les suivantes |
 | `GET /api/tax/parameters` | Seuils et taux par année de revenus (`lib/taxParameters.ts`), dernière année relue reprise `confirmed: false` |
+| `GET /api/tax/household`, `POST /api/tax/household/invite` (`{email}`), `POST /api/tax/household/accept`, `DELETE /api/tax/household` | Foyer fiscal de deux comptes : `{status: NONE, INVITED, TO_ACCEPT, LINKED, declarant, partner}` ; celui qui invite est déclarant 1, l'autre accepte ; `DELETE` refuse, annule ou quitte |
+| `GET /api/tax/return/people` | Déclarants du foyer et copropriétaires (d'un autre foyer) des biens du foyer |
+| `GET /api/tax/return/:year[?for=userId]`, `GET /api/tax/return/:year/pdf` | Déclaration de l'année : cases (`boxes`), colonnes de la 2044 par bien (`land.properties[].lines[]` avec le détail), meublés, déficit, avertissements ; `for` = copropriétaire d'un autre foyer (biens partagés, sans régime) ; récapitulatif PDF case par case |
 | `POST /api/interventions`, `GET/PATCH/DELETE /api/interventions/:id` | Création `{propertyId, leaseId?, title, kind, date, status?, doneBy?, providerName?, cost, paidBy?, fiscalNature?, notes?}` (bail d'un autre bien : 400), lecture, modification (le bien ne change pas), suppression (les factures restent dans les documents du bien) |
 | `GET/POST /api/bank-accounts`, `PATCH/DELETE /api/bank-accounts/:id {name}` | Comptes bancaires de l'utilisateur (`transactionCount`, `toMatchCount` = encaissements à rapprocher, `lastTransactionDate`) ; suppression refusée (409) si une opération est rapprochée |
 | `POST /api/bank-accounts/:id/import` | Relevé CSV **brut** dans le corps (5 Mo) : `{imported, duplicates, skipped[{line, reason}], from, to}` ; 422 si le format n'est pas reconnu. Génère au besoin les échéances des mois des encaissements (jusqu'au mois en cours), pour les **baux déjà suivis** seulement et à partir de leur première échéance |
@@ -175,6 +178,7 @@ erDiagram
   Loan ||--o{ LoanInstallment : "échéances"
   Loan |o--o{ Document : "tableau PDF"
   User ||--o{ TaxProfile : "régime du foyer"
+  User ||--o| HouseholdLink : "foyer fiscal (déclarant 1 ou 2)"
   Lease ||--o{ Inventory : "états des lieux"
   Inventory ||--o{ InventoryRoom : ""
   InventoryRoom ||--o{ InventoryElement : ""
@@ -364,6 +368,11 @@ erDiagram
     float insurance "assurance et accessoires"
     float remaining
   }
+  HouseholdLink {
+    string firstId FK "déclarant 1, unique"
+    string secondId FK "déclarant 2, unique"
+    datetime acceptedAt "null = invitation en attente"
+  }
   TaxProfile {
     string userId FK
     int year "à partir de"
@@ -413,6 +422,7 @@ erDiagram
 | Intervention | Travaux d'un bien (bail facultatif) : type, état, réalisée par, payée par, nature fiscale ; supprimée avec le bien (cascade), bail détaché s'il disparaît ; factures et devis dans `Document.interventionId` (gardés, lien retiré, si l'intervention est supprimée) | interventions | oui |
 | Expense | Dépense du propriétaire hors travaux (taxe foncière, assurances, gestion, copropriété, assurance emprunteur), comptée l'année du paiement, avec sa part non déductible ; supprimée avec le bien ; justificatifs dans `Document.expenseId` (gardés si la dépense est supprimée) | impôts (lot 1) | oui |
 | Loan, LoanInstallment | Prêt d'un bien (importé d'un tableau d'amortissement PDF ou saisi) et ses échéances, comptées l'année de leur date ; supprimés avec le bien ; tableau PDF dans `Document.loanId` (gardé si le prêt est supprimé). Migration `20261129115801_emprunts` | impôts (lot 2) | oui |
+| HouseholdLink | Foyer fiscal de deux comptes : déclarant 1 (qui invite) et déclarant 2 (qui accepte) ; un compte n'appartient qu'à un lien | impôts (lot 3) | oui |
 | TaxProfile | Choix micro / réel du foyer d'un utilisateur à partir d'une année, en revenus fonciers et en meublé ; unique par `(userId, year)` | impôts (lot 1) | oui |
 | Inventory, InventoryRoom, InventoryElement, InventoryPhoto | États des lieux d'entrée et de sortie | US-22 à 25 | non |
 
@@ -526,8 +536,26 @@ Il faudra une migration au moment de faire l'écran concerné :
   celui du foyer de l'utilisateur connecté, l'année de la dépense : chaque copropriétaire voit le sien. Migration
   `20261128160000_depenses_regime_fiscal` : LMNP_MICRO et LMNP_REEL → LMNP, et un choix « réel » créé pour les
   propriétaires d'un bien LMNP_REEL à partir de la 1re année de bail.
+- **Foyer fiscal** (`services/households.ts`, migration `20261129162916_foyer_fiscal`) : deux comptes reliés (invitation
+  acceptée) forment un foyer ; le régime appliqué partout (dépenses, interventions, emprunts, déclaration) est celui du
+  **déclarant 1** (`taxProfilesRepository.forHousehold`) ; les choix du déclarant 2 sont gardés et reviennent s'il quitte
+  le foyer. Chacun voit les chiffres fiscaux de l'autre (déclaration), pas ses biens dans les autres écrans.
+- **Déclaration** (`lib/taxReturn.ts`, `services/taxReturn.ts`, PDF `lib/taxReturnPdf.ts`) : par bien, chaque montant
+  compté à sa date avec la quote-part cumulée des membres du foyer à cette date. Location nue et Pinel : lignes de la
+  2044 — 211 loyers encaissés hors provisions (paiement partiel au prorata loyer / charges), 221 frais de gestion (+
+  « Autre »), 222 forfait de 20 € × part si loué dans l'année, 223 assurance du bien, 224 interventions déductibles,
+  227 taxe foncière hors part non déductible, 229 provisions de copropriété en entier, 230 part non déductible de
+  celles de l'année précédente, 240, 250 échéances d'emprunt (intérêts + assurance et frais) + assurance emprunteur à
+  part, 263. Foyer au réel : 4BA, ou déficit (`landDeficit`) : intérêts > recettes → 4BC = min(charges, plafond),
+  4BB = intérêts − recettes + excédent ; sinon 4BC = min(déficit, plafond), 4BB = reste. Micro-foncier : 4BE = Σ 211
+  (seuil vérifié) ; un bien Pinel impose le réel au foyer. Meublé micro-BIC : recettes charges comprises, 5NI
+  (déclarant 1) / 5OI (déclarant 2) de la 2042-C-PRO (cases 5ND / 5OD supprimées pour les revenus 2025). Meublé au
+  réel : recettes seulement (liasse à l'étape LMNP). Intérêts sans location dans l'année : déduits avec un
+  avertissement (BOI-RFPI-BASE-20-80 § 280). Non suivis : 4BD, 213, 225, 224 bis. Copropriétaire d'un autre foyer
+  (`?for=`) : biens partagés, sa quote-part, sans régime ni cases.
 - **Dépenses** (`lib/expenseTax.ts`) : au réel, déductibles (foncier) ou en charges (meublé) hors part non déductible
-  (TEOM, charges récupérables) ; au micro, rien. Seuils et taux par année : `lib/taxParameters.ts` (à relire chaque
+  (TEOM, charges récupérables) ; au micro, rien. Provisions de copropriété en foncier : déductibles en entier
+  (ligne 229), la part non déductible étant réintégrée l'année suivante (ligne 230). Seuils et taux par année : `lib/taxParameters.ts` (à relire chaque
   année ; une année absente reprend la dernière, « à confirmer »). Exemple en base : `npm run demo:depenses`.
 - **Emprunts** : lecture du « Plan de remboursement » PDF (`lib/loanSchedulePdf.ts`, pdfjs 3 en CommonJS) : texte
   regroupé par ligne, colonnes repérées par la position des titres de l'en-tête (`RANG … MONTANT REPORT.`), morceaux
@@ -551,7 +579,7 @@ Il faudra une migration au moment de faire l'écran concerné :
   dépenses faites à la charge du propriétaire, déductible, à amortir, prévues.
   Ces règles, leurs cas particuliers, les simplifications à reprendre et les sources sont présentés dans l'application
   (référentiel `/tax-rules`, `pages/TaxRules.tsx`) : **à tenir à jour en même temps que `lib/interventionTax.ts`,
-  `lib/expenseTax.ts`, `lib/taxRegime.ts` et `lib/taxParameters.ts`**.
+  `lib/expenseTax.ts`, `lib/taxRegime.ts`, `lib/taxParameters.ts` et `lib/taxReturn.ts`**.
   Exemple en base : `npm run demo:interventions` (bien « Démo interventions LMNP » et interventions sur les autres biens de démo).
 - **Dates** : stockées en UTC à minuit. Les calculs de période se font en UTC des deux côtés.
 
@@ -596,7 +624,7 @@ src/components/icons.tsx   point d'entrée unique des icônes lucide-react
 | `/documents`, `?property=`, `?lease=` | Documents : tuiles des biens et des baux (en cours, terminés) avec le nombre de documents ; dossier d'un bien ou d'un bail : documents rangés par type, filtre par boutons, ajout rattaché (type choisi par boutons), ouverture, téléchargement, renommage, suppression ; dans un bien, tuiles de ses baux. Lien « Documents » sur chaque bien, bloc « Documents du bail » sur la fiche du bail |
 | `/interventions?property&kind&year` | Interventions : filtres (bien, type, année), totaux, liste avec traitement fiscal, factures et devis (ajout rattaché), fenêtre de saisie (`components/interventions/InterventionModal` : bail en cours proposé selon la date, aide sur la nature fiscale et les travaux faits soi-même). Lien « Interventions » sur chaque bien, bloc « Interventions pendant le bail » sur la fiche du bail |
 | `/expenses?property&category&year` | Dépenses : filtres, totaux (payé, déductible, part non déductible), liste avec traitement fiscal et justificatifs (ajout rattaché), fenêtre de saisie (`components/expenses/ExpenseModal` : aide par catégorie, part non déductible pour la taxe foncière, la copropriété et « Autre ») |
-| `/taxes` | Impôts : régime du foyer par année (micro / réel en foncier et en meublé), avertissements ; les montants à déclarer viendront ensuite |
+| `/taxes` | Impôts : déclaration de l'année (`components/tax/TaxReturnSection` : année, foyer ou copropriétaire, cases à remplir, avertissements, colonne de la 2044 par bien avec lignes dépliables, meublés, récapitulatif PDF), foyer fiscal (`HouseholdCard` : invitation, acceptation, départ), régime du foyer par année |
 | `/loans?property&year` | Emprunts : filtres bien et année, totaux de l'année (intérêts, assurance et frais, part déductible), liste ; import du tableau PDF avec aperçu et contrôles (`components/loans/LoanImportModal`), saisie manuelle (`LoanManualModal`), fiche avec le cumul par année, le PDF et « Nouveau tableau » (`LoanDetailModal`) |
 | `/tax-rules` | Référentiel « Règles fiscales » : régime du foyer, natures des travaux (mêmes textes que l'aide du formulaire), tableau régime × nature, dépenses, cas particuliers, seuils par année (`GET /api/tax/parameters`), simplifications à reprendre, sources et date de relecture |
 | `/charges?year` | Charges récupérables par bien, par année ou par trimestre, répartition entre propriétaires successifs, liens vers la régularisation de chaque bail |

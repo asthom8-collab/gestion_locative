@@ -627,3 +627,49 @@ export interface TaxParameters {
   managementFlatFee: number
   confirmed: boolean
 }
+
+// ── Impôts : foyer fiscal et déclaration de l'année ──
+
+export type HouseholdStatus = 'NONE' | 'INVITED' | 'TO_ACCEPT' | 'LINKED'
+export interface Household {
+  status: HouseholdStatus
+  id?: string
+  /** Déclarant 1 ou 2 dans le foyer. */
+  declarant?: 1 | 2
+  partner?: { id: string; name: string; email: string }
+  acceptedAt?: string | null
+}
+
+export interface TaxReturnPeople {
+  household: { id: string; name: string; declarant: number }[]
+  coOwners: { id: string; name: string }[]
+}
+
+export interface TaxLineItem { label: string; date: string | null; amount: number; share: number }
+export interface TaxLine { code: string; label: string; amount: number; items: TaxLineItem[]; note?: string }
+export interface TaxBox { form: '2042' | '2042-C-PRO'; box: string; label: string; amount: number; declarant?: number }
+export interface TaxPropertyReturn {
+  property: { id: string; name: string; address: string; zipCode: string; city: string; type: string; nature: FiscalRegime }
+  kind: 'LAND' | 'FURNISHED'
+  regime: TaxRegime | null
+  rented: boolean
+  share: number
+  lines: TaxLine[]
+  result: number
+  receiptsByMember: { userId: string; declarant: number; amount: number }[]
+  warnings: string[]
+}
+export interface TaxReturn {
+  scope: 'HOUSEHOLD' | 'CO_OWNER'
+  year: number
+  members: { id: string; name: string; declarant: number }[]
+  regimes: { land: TaxRegime | null; furnished: TaxRegime | null }
+  land: {
+    properties: TaxPropertyReturn[]
+    totals: { receipts: number; charges: number; interest: number; result: number }
+    deficit: { result: number; global: number; land: number } | null
+  }
+  furnished: { properties: TaxPropertyReturn[]; totals: { receipts: number } }
+  boxes: TaxBox[]
+  warnings: string[]
+}

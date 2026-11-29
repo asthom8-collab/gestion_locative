@@ -89,7 +89,7 @@ export const loansService = {
   /** Prêts des biens de l'utilisateur, avec les chiffres de l'année demandée (par défaut l'année en cours). */
   async list(userId: string, filter: { propertyId?: string; year?: number }) {
     const year = filter.year ?? new Date().getUTCFullYear()
-    const [loans, profiles] = await Promise.all([loansRepository.findMany(userId, filter.propertyId), taxProfilesRepository.findByUser(userId)])
+    const [loans, profiles] = await Promise.all([loansRepository.findMany(userId, filter.propertyId), taxProfilesRepository.forHousehold(userId)])
     const items = loans.map((l) => present(l, userId, profiles, { year }))
     const sum = (f: (y: LoanYear) => number, onlyDeductible = false) =>
       round2(items.reduce((s, l) => s + (l.year && (!onlyDeductible || l.year.tax.deductible) ? f(l.year) : 0), 0))
@@ -109,7 +109,7 @@ export const loansService = {
   },
 
   async get(id: string, userId: string) {
-    const [loan, profiles] = await Promise.all([getOrThrow(id, userId), taxProfilesRepository.findByUser(userId)])
+    const [loan, profiles] = await Promise.all([getOrThrow(id, userId), taxProfilesRepository.forHousehold(userId)])
     return present(loan, userId, profiles, { installments: true })
   },
 

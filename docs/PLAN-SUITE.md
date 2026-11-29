@@ -15,6 +15,10 @@
 | 4 bis | **Conformité RGPD** (ajoutée le 2026-11-28) | Avant d'y mettre de vraies données en ligne : voir § RGPD | 1 session |
 | 5 | **États des lieux** | Le plus gros morceau : saisie pièce par pièce, photos, PDF, validation par les deux parties | 3 sessions ou plus |
 
+**Test de bout en bout** (décidé le 2026-11-29) : en fin de parcours, avant la mise en ligne, dérouler chaque module
+sur un jeu de données complet (une année de loyers, charges, travaux, emprunts) et confronter les déclarations
+produites à une déclaration réelle.
+
 Les étapes 3 et 5 peuvent s'inverser selon le besoin réel (un bien au réel LMNP ? une entrée ou une sortie de
 locataire prochaine ?).
 
@@ -50,7 +54,7 @@ reporter selon le régime du bien, avec le détail qui les justifie, et un expor
 Découpage retenu (2026-11-28) : **lot 1** dépenses du propriétaire et régime micro / réel par foyer et par année, seuils
 par année (fait) ; **lot 2** emprunts (plusieurs prêts par bien, import du tableau d'amortissement PDF avec aperçu et
 contrôles, saisie manuelle en secours, assurance emprunteur à part) ; **lot 3** page Impôts : 2044 ligne par ligne,
-micro-foncier, micro-BIC, récapitulatif PDF, par propriétaire au prorata des jours ; **lot 4** réduction Pinel.
+micro-foncier, micro-BIC, récapitulatif PDF, par propriétaire au prorata des jours (fait le 2026-11-29, foyer fiscal compris) ; **lot 4** réduction Pinel.
 
 Décisions du 2026-11-29 (Thomas) :
 - **But** : générer, au moment de la déclaration, les annexes de chaque propriétaire pour ses biens, à hauteur de ses

@@ -14,7 +14,7 @@ const present = (profiles: Profiles) => (i: InterventionWithLinks) => {
   const regime = regimeFor(i.property.fiscalRegime, choiceFor(profiles, i.date.getUTCFullYear()))
   return { ...i, tax: taxTreatment(i, i.property.fiscalRegime, regime, i.property.type) }
 }
-const presentFor = async (userId: string, i: InterventionWithLinks) => present(await taxProfilesRepository.findByUser(userId))(i)
+const presentFor = async (userId: string, i: InterventionWithLinks) => present(await taxProfilesRepository.forHousehold(userId))(i)
 
 async function getOrThrow(id: string, userId: string) {
   const intervention = await interventionsRepository.findById(id, userId)
@@ -40,7 +40,7 @@ const clean = <T extends { providerName?: string | null; notes?: string | null }
 export const interventionsService = {
   /** Liste filtrée, avec les totaux : dépenses du propriétaire (faites) et montant à déclarer selon les régimes. */
   async list(filter: InterventionFilter) {
-    const items = (await interventionsRepository.findMany(filter)).map(present(await taxProfilesRepository.findByUser(filter.userId)))
+    const items = (await interventionsRepository.findMany(filter)).map(present(await taxProfilesRepository.forHousehold(filter.userId)))
     const done = items.filter((i) => i.status === 'DONE' && i.paidBy === 'OWNER')
     return {
       items,

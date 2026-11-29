@@ -111,6 +111,13 @@ export const api = {
       request<T.TaxProfileState>(`/tax/profile/${year}`, { method: 'PUT', body: JSON.stringify(data) }),
     deleteProfile: (year: number) => request<T.TaxProfileState>(`/tax/profile/${year}`, { method: 'DELETE' }),
     parameters: () => request<T.TaxParameters[]>('/tax/parameters'),
+    household: () => request<T.Household>('/tax/household'),
+    invite: (email: string) => request<T.Household>('/tax/household/invite', { method: 'POST', body: JSON.stringify({ email }) }),
+    accept: () => request<T.Household>('/tax/household/accept', { method: 'POST' }),
+    leave: () => request<T.Household>('/tax/household', { method: 'DELETE' }),
+    people: () => request<T.TaxReturnPeople>('/tax/return/people'),
+    taxReturn: (year: number, forUserId?: string) => request<T.TaxReturn>(`/tax/return/${year}${query({ for: forUserId })}`),
+    taxReturnPdfUrl: (year: number, forUserId?: string) => `/api/tax/return/${year}/pdf${query({ for: forUserId })}`,
   },
   irl: {
     list: () => request<T.IrlIndex[]>('/irl'),

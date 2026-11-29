@@ -176,6 +176,12 @@ colocation (pas dans le schéma, voir ARCHITECTURE.md § 4.3). Le dossier locata
   `npm run demo:emprunts`. `npm run verify` : 173 tests API, 108 tests front.
 - **Guide utilisateur** (`docs/GUIDE-UTILISATEUR.md`) : grandes fonctions, chaque onglet du menu, déroulé d'une année, à
   tenir à jour à chaque livraison (consigne ajoutée dans CLAUDE.md).
+- **Impôts lot 3 (déclarations)** : `lib/taxReturn.ts` (colonnes de la 2044 par bien, déficit `landDeficit`, cases
+  2042 / 2042-C-PRO), `services/taxReturn.ts`, PDF `lib/taxReturnPdf.ts`, routes `/api/tax/return…` ; foyer fiscal
+  (`HouseholdLink`, migration `20261129162916_foyer_fiscal`, routes `/api/tax/household…`, régime du déclarant 1 dans
+  tous les écrans). Sources relues : notice 2044 et brochure 2042-C-PRO de 2026 (cases micro-BIC 5NI / 5OI, les
+  anciennes 5ND / 5OD étant supprimées), BOI-RFPI-BASE-20-80 (intérêts pendant la construction). Provisions de
+  copropriété alignées sur la 2044 (229 / 230). 180 tests API, 111 tests front.
 
 ### 2026-11-28
 - **Interventions** (étape 1 de PLAN-SUITE.md) : modèle `Intervention` (migration `20261128073312_interventions`), catégorie

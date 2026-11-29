@@ -34,7 +34,7 @@ export const expensesService = {
   /** Liste filtrée, avec les totaux : payé, déductible (selon les régimes), part non déductible. */
   async list(filter: ExpenseFilter) {
     const [rows, profiles, years] = await Promise.all([
-      expensesRepository.findMany(filter), taxProfilesRepository.findByUser(filter.userId), expensesRepository.years(filter.userId),
+      expensesRepository.findMany(filter), taxProfilesRepository.forHousehold(filter.userId), expensesRepository.years(filter.userId),
     ])
     const items = rows.map(present(profiles))
     return {
@@ -49,7 +49,7 @@ export const expensesService = {
   },
 
   async get(id: string, userId: string) {
-    const [e, profiles] = await Promise.all([getOrThrow(id, userId), taxProfilesRepository.findByUser(userId)])
+    const [e, profiles] = await Promise.all([getOrThrow(id, userId), taxProfilesRepository.forHousehold(userId)])
     return present(profiles)(e)
   },
 
@@ -57,7 +57,7 @@ export const expensesService = {
     if (!(await expensesRepository.propertyExists(data.propertyId, userId))) throw new AppError(404, 'Bien introuvable')
     checkAmounts(data.amount, data.nonDeductibleAmount ?? 0)
     const created = await expensesRepository.create(clean({ ...data, date: new Date(data.date) }))
-    return present(await taxProfilesRepository.findByUser(userId))(created)
+    return present(await taxProfilesRepository.forHousehold(userId))(created)
   },
 
   async update(id: string, userId: string, data: Partial<Omit<ExpenseInput, 'propertyId'>>) {
@@ -65,7 +65,7 @@ export const expensesService = {
     checkAmounts(data.amount ?? before.amount, data.nonDeductibleAmount ?? before.nonDeductibleAmount)
     const { date, ...rest } = data
     const updated = await expensesRepository.update(id, clean({ ...rest, ...(date ? { date: new Date(date) } : {}) }))
-    return present(await taxProfilesRepository.findByUser(userId))(updated)
+    return present(await taxProfilesRepository.forHousehold(userId))(updated)
   },
 
   /** Les justificatifs restent dans les documents du bien. */

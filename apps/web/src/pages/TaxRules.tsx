@@ -9,7 +9,7 @@ import { eur } from '../lib/format'
 import type { ExpenseCategory, InterventionNature, InterventionTax, MicroThreshold } from '../types'
 
 /** Date de la dernière relecture des règles par rapport aux sources officielles. */
-export const RULES_CHECKED_ON = '28 novembre 2026'
+export const RULES_CHECKED_ON = '29 novembre 2026'
 
 type Cell = { code: InterventionTax['code']; text: string }
 const ok = (text: string): Cell => ({ code: 'DEDUCTIBLE', text })
@@ -40,9 +40,10 @@ const SPECIAL = [
 
 /** Simplifications de l'application à reprendre (étape Impôts). */
 const LIMITS = [
-  'Micro-foncier : il n’est possible que si les recettes foncières du foyer ne dépassent pas le seuil ; l’application ne le vérifie pas encore.',
+  'Déclaration : les déficits fonciers des années passées (case 4BD), les subventions et indemnités (ligne 213), les charges non récupérées au départ d’un locataire (ligne 225) et la rénovation énergétique (ligne 224 bis, plafond de 21 400 €) ne sont pas suivis : à ajouter à la main.',
+  'Paiement partiel d’un loyer : la part du loyer (ligne 211) est comptée au prorata loyer / charges du montant reçu.',
   'Meublé : le type (longue durée, tourisme classé ou non) n’est pas encore saisi ; les seuils de la longue durée sont supposés.',
-  'Copropriété : la part non déductible des provisions (charges récupérables) se régularise l’année suivante (2044, ligne 230) ; non calculé pour l’instant.',
+  'Copropriété : la ligne 230 reprend la part non déductible saisie sur les charges de l’année précédente ; le montant exact est celui de l’arrêté des comptes du syndic.',
   '* Local commercial : les améliorations contre l’amiante ou pour l’accueil des personnes handicapées restent déductibles ; cette exception n’est pas gérée.',
   'LMNP au réel : un petit équipement (moins de 600 € HT) peut en général passer directement en charges ; l’application le classe à amortir.',
   'Remboursement partiel par l’assurance : non géré (choisir « payée par le propriétaire » et noter l’indemnité).',
@@ -55,7 +56,26 @@ const PAID_EXPENSES: ExpenseCategory[] = ['PROPERTY_TAX', 'INSURANCE', 'MANAGEME
 const pct = (n: number) => `${Math.round(n * 100)} %`
 const micro = (t: MicroThreshold) => `${eur(t.ceiling).replace(/,00\s?€/, ' €')}, abattement ${pct(t.allowance)}`
 
+/** Déclaration : d'où vient chaque ligne (même logique que l'API : lib/taxReturn.ts). */
+const RETURN_LINES: [string, string][] = [
+  ['211', 'Loyers encaissés dans l’année (date du paiement), hors provisions sur charges.'],
+  ['221', 'Dépenses « Frais de gestion » (et « Autre », à vérifier).'],
+  ['222', 'Forfait de 20 € par bien loué dans l’année.'],
+  ['223', 'Dépenses « Assurance du bien » (PNO, loyers impayés).'],
+  ['224', 'Interventions faites et payées par le propriétaire, déductibles (entretien, réparation, amélioration).'],
+  ['227', 'Taxe foncière, moins la part non déductible (taxe d’ordures ménagères).'],
+  ['229', 'Charges de copropriété payées dans l’année, en entier.'],
+  ['230', 'Part non déductible des charges de copropriété de l’année précédente.'],
+  ['250', 'Intérêts, assurance et frais des échéances d’emprunt de l’année, plus l’assurance emprunteur souscrite à part.'],
+  ['4BA / 4BB / 4BC', 'Résultat de toutes les colonnes : bénéfice en 4BA ; déficit en 4BC dans la limite du plafond, la part due aux intérêts et l’excédent en 4BB.'],
+  ['4BE', 'Micro-foncier : loyers bruts (ligne 211) de tous les biens en location nue.'],
+  ['5NI / 5OI', 'Micro-BIC : recettes des meublés, charges comprises, par déclarant selon sa quote-part.'],
+]
+
 const SOURCES = [
+  { label: 'Notice de la déclaration 2044 (revenus 2025)', href: 'https://www.impots.gouv.fr/sites/default/files/formulaires/2044/2026/2044_5487.pdf' },
+  { label: 'Brochure pratique 2026 : déclaration 2042-C-PRO (cases 5NG à 5NI des meublés)', href: 'https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/2042-CPRO.pdf' },
+  { label: 'BOFiP, BOI-RFPI-BASE-20-80 : intérêts d’emprunt, dont ceux payés pendant la construction (§ 280)', href: 'https://bofip.impots.gouv.fr/doctrine/BOI-RFPI-BASE-20-80' },
   { label: 'DGFiP : FAQ location meublée non professionnelle (seuils micro-BIC)', href: 'https://www.impots.gouv.fr/sites/default/files/media/1_metier/5_international/actualite/faq-lmnp-03_2026.pdf' },
   { label: 'BOFiP, BOI-RFPI-BASE-20-30-30 : travaux réalisés par le propriétaire lui-même', href: 'https://bofip.impots.gouv.fr/doctrine/BOI-RFPI-BASE-20-30-30' },
   { label: 'Code général des impôts, article 31 : charges déductibles des revenus fonciers (dont I-1° b et b bis)' },
@@ -180,7 +200,24 @@ export function TaxRules() {
       </Card>
 
       <Card className="p-5 mb-4">
-        <h3 className="font-semibold tracking-tight mb-2">6. Simplifications à reprendre</h3>
+        <h3 className="font-semibold tracking-tight mb-1">6. Déclaration : d’où vient chaque ligne</h3>
+        <p className="text-sm text-slate-600 mb-3">
+          Page Impôts, à hauteur des parts : chaque montant compte l’année de sa date (encaissement, paiement, échéance) avec la
+          quote-part à cette date. Une colonne de la 2044 par bien ; dans un foyer de deux comptes, les biens des deux déclarants.
+          Intérêts payés avant la location (construction, VEFA) : déduits, si le bien est destiné à la location et loué dès son
+          achèvement ; le déficit qu’ils créent ne s’impute que sur les revenus fonciers des dix années suivantes.
+        </p>
+        <table className="w-full text-sm">
+          <tbody className="divide-y divide-slate-100">
+            {RETURN_LINES.map(([code, text]) => (
+              <tr key={code}><td className="py-1.5 pr-3 font-mono text-xs text-slate-500 whitespace-nowrap align-top">{code}</td><td className="py-1.5 text-slate-600">{text}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+
+      <Card className="p-5 mb-4">
+        <h3 className="font-semibold tracking-tight mb-2">7. Simplifications à reprendre</h3>
         <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-600">{LIMITS.map(l => <li key={l}>{l}</li>)}</ul>
       </Card>
 

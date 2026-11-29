@@ -3,11 +3,13 @@ import { AppError } from '../middlewares/errorHandler'
 import { DEFAULT_CHOICE } from '../lib/taxRegime'
 import { KNOWN_TAX_YEARS, taxParameters } from '../lib/taxParameters'
 import { taxProfilesRepository } from '../repositories/taxProfiles'
+import { householdOf } from './households'
 
 export const taxProfilesService = {
-  /** Choix micro / réel du foyer par année, valeurs par défaut et avertissements. */
+  /** Choix micro / réel du foyer par année (ceux du déclarant 1 pour un foyer de deux comptes), défauts et avertissements. */
   async get(userId: string) {
-    const [profiles, natures] = await Promise.all([taxProfilesRepository.findByUser(userId), taxProfilesRepository.natures(userId)])
+    const household = await householdOf(userId)
+    const [profiles, natures] = await Promise.all([taxProfilesRepository.findByUser(household.firstId), taxProfilesRepository.natures(household.memberIds)])
     const warnings: string[] = []
     const microLand = profiles.filter((p) => p.landRegime === 'MICRO').map((p) => p.year)
     if (natures.includes('PINEL') && microLand.length) {
@@ -17,12 +19,12 @@ export const taxProfilesService = {
   },
 
   async set(userId: string, year: number, data: { landRegime: TaxRegime; furnishedRegime: TaxRegime }) {
-    await taxProfilesRepository.upsert(userId, year, data)
+    await taxProfilesRepository.upsert((await householdOf(userId)).firstId, year, data)
     return this.get(userId)
   },
 
   async remove(userId: string, year: number) {
-    const { count } = await taxProfilesRepository.delete(userId, year)
+    const { count } = await taxProfilesRepository.delete((await householdOf(userId)).firstId, year)
     if (!count) throw new AppError(404, 'Aucun choix pour cette année')
     return this.get(userId)
   },
