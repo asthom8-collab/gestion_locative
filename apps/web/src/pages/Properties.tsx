@@ -11,7 +11,7 @@ import { Field, inputCls } from '../components/ui/Field'
 import { Empty } from '../components/ui/Empty'
 import { ErrorAlert } from '../components/ui/ErrorAlert'
 import { PropTypeIcon } from '../components/ui/PropTypeIcon'
-import { Building2, Plus, Pencil, Trash2, MapPin, Check, ChevronRight, ClipboardList, UserCircle2, Paperclip, Wrench, PiggyBank } from '../components/icons'
+import { Building2, Plus, Pencil, Trash2, MapPin, Check, ChevronRight, ClipboardList, UserCircle2 } from '../components/icons'
 import { eur, fmtMonth, fullName, PROPERTY_TYPE_LABELS, FISCAL_REGIMES } from '../lib/format'
 import type { CreatePropertyInput, Lease, Property, PropertyType, FiscalRegime } from '../types'
 
@@ -116,12 +116,12 @@ export function Properties() {
             const fiscal = FISCAL_REGIMES[p.fiscalRegime]
             const owners = p.ownerships ?? []
             return (
-              <Card key={p.id} className="p-4">
+              <Card key={p.id} className="p-4 hover:border-indigo-200 transition-colors">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
+                  <Link to={`/properties/${p.id}`} title="Voir le détail du bien" className="min-w-0 flex-1 group">
                     <div className="flex items-center gap-2">
                       <PropTypeIcon type={p.type} />
-                      <span className="font-medium text-slate-900 truncate">{p.name}</span>
+                      <span className="font-medium text-slate-900 truncate group-hover:text-indigo-600">{p.name}</span>
                       <Badge ok={occupied} on="Occupé" off="Vacant" />
                     </div>
                     <div className="text-xs text-slate-500 flex items-center gap-1 mt-1">
@@ -132,21 +132,15 @@ export function Properties() {
                       {fiscal.badge && <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-medium ${fiscal.color}`}>{fiscal.badge}</span>}
                     </div>
                     {owners.length > 0 && (
-                      <Link to={`/owners?property=${p.id}`} title="Voir les propriétaires de ce bien" className="text-xs text-slate-400 hover:text-indigo-600 mt-0.5 flex items-center gap-1">
+                      <div className="text-xs text-slate-400 mt-0.5 flex items-center gap-1">
                         <UserCircle2 size={11} className="shrink-0" />
                         <span className="truncate">{owners.map(o => `${fullName(o.user)}${owners.length > 1 ? ` (${Math.round(o.share * 100)} %)` : ''}`).join(' · ')}</span>
-                      </Link>
+                      </div>
                     )}
-                    <Link to={`/documents?property=${p.id}`} className="text-xs text-slate-400 hover:text-indigo-600 mt-0.5 flex items-center gap-1 w-fit">
-                      <Paperclip size={11} className="shrink-0" />Documents
-                    </Link>
-                    <Link to={`/interventions?property=${p.id}`} className="text-xs text-slate-400 hover:text-indigo-600 mt-0.5 flex items-center gap-1 w-fit">
-                      <Wrench size={11} className="shrink-0" />Interventions
-                    </Link>
-                    <Link to={`/loans?property=${p.id}`} className="text-xs text-slate-400 hover:text-indigo-600 mt-0.5 flex items-center gap-1 w-fit">
-                      <PiggyBank size={11} className="shrink-0" />Emprunts
-                    </Link>
-                  </div>
+                    <div className="text-xs text-indigo-600 mt-1.5 flex items-center gap-0.5 opacity-80 group-hover:opacity-100">
+                      Propriétaires, documents, interventions, dépenses, emprunts<ChevronRight size={12} className="shrink-0" />
+                    </div>
+                  </Link>
                   <div className="flex gap-1 shrink-0">
                     <button onClick={() => openEdit(p)} aria-label={`Modifier ${p.name}`} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"><Pencil size={15} /></button>
                     <button onClick={() => remove(p)} aria-label={`Supprimer ${p.name}`} className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600"><Trash2 size={15} /></button>

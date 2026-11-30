@@ -181,7 +181,16 @@ colocation (pas dans le schéma, voir ARCHITECTURE.md § 4.3). Le dossier locata
   (`HouseholdLink`, migration `20261129162916_foyer_fiscal`, routes `/api/tax/household…`, régime du déclarant 1 dans
   tous les écrans). Sources relues : notice 2044 et brochure 2042-C-PRO de 2026 (cases micro-BIC 5NI / 5OI, les
   anciennes 5ND / 5OD étant supprimées), BOI-RFPI-BASE-20-80 (intérêts pendant la construction). Provisions de
-  copropriété alignées sur la 2044 (229 / 230). 180 tests API, 111 tests front.
+  copropriété alignées sur la 2044 (229 / 230). 180 tests API, 111 tests front. Poussé (Thomas : chiffres non
+  revérifiés un par un, test de bout en bout prévu en fin de parcours).
+- **Impôts lot 4 (Pinel)** : modèle `PinelInvestment` (migration `20261129201814_pinel`), `lib/pinel.ts` (taux par
+  année d'acquisition et Pinel +, base plafonnée, étalement, cases 2042-RICI des revenus 2025), routes
+  `/api/tax/pinel…`, bloc « Réduction Pinel » de la page Impôts (saisie, échéancier) et dans la déclaration et le PDF,
+  section 7 du référentiel Règles fiscales. Sources : formulaire 2042-RICI 2026, service-public F31151 (BOFiP et
+  economie.gouv refusés au téléchargement). Démo `npm run demo:pinel`. 187 tests API, 113 tests front.
+- **Fiche du bien** (2026-11-30, demande de Thomas) : page `/properties/:id` ouverte par la tuile de l'onglet Biens
+  (propriétaires, baux, documents, interventions, dépenses, emprunts ; liens « Tout voir » filtrés). Testés par Thomas,
+  poussés avec le lot 4 le 2026-11-30.
 
 ### 2026-11-28
 - **Interventions** (étape 1 de PLAN-SUITE.md) : modèle `Intervention` (migration `20261128073312_interventions`), catégorie

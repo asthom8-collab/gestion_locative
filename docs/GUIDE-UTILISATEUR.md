@@ -3,7 +3,7 @@
 Ce guide présente l'application de gestion locative du point de vue du propriétaire : ce qu'elle fait, et à quoi
 sert chaque onglet du menu. La description technique est dans [ARCHITECTURE.md](ARCHITECTURE.md).
 
-> État au 2026-11-29. Pas encore disponible : la comptabilité LMNP au réel (liasse 2031 / 2033), la réduction Pinel
+> État au 2026-11-29. Pas encore disponible : la comptabilité LMNP au réel (liasse 2031 / 2033)
 > et les états des lieux (voir [AVANCEMENT.md](AVANCEMENT.md)).
 
 ## Sommaire
@@ -31,7 +31,7 @@ sert chaque onglet du menu. La description technique est dans [ARCHITECTURE.md](
 | **Charges** | Elle enregistre les charges récupérables réelles et calcule la régularisation de chaque locataire au prorata de son occupation, avec le décompte en PDF. | Charges, fiche du bail |
 | **Travaux et dépenses** | Elle suit les interventions et les dépenses du propriétaire, et donne leur traitement aux impôts selon le régime. | Interventions, Dépenses, Règles fiscales |
 | **Emprunts** | Elle lit le tableau d'amortissement PDF de la banque et donne, pour chaque année, les intérêts, l'assurance et les frais, ainsi que votre part déductible. | Emprunts |
-| **Impôts** | Elle prépare la déclaration de l'année, case par case, à hauteur des parts (2044, 2042, 2042-C-PRO), avec un récapitulatif PDF, pour votre foyer ou pour un copropriétaire. Elle tient le régime du foyer (micro ou réel) par année. | Impôts |
+| **Impôts** | Elle prépare la déclaration de l'année, case par case, à hauteur des parts (2044, 2042, 2042-C-PRO, réduction Pinel en 2042-RICI), avec un récapitulatif PDF, pour votre foyer ou pour un copropriétaire. Elle tient le régime du foyer (micro ou réel) par année. | Impôts |
 | **Documents** | Elle range les baux, diagnostics, factures, quittances et tableaux de prêt, par bien et par bail. | Documents |
 
 **Copropriété.** Un bien peut appartenir à plusieurs personnes, chacune avec sa quote-part et ses dates de
@@ -83,8 +83,9 @@ C'est la liste de vos biens. Pour chacun, vous saisissez :
 - la **nature fiscale** : location nue, Pinel ou meublé (LMNP) ;
 - le **trimestre IRL** de référence du bail.
 
-Chaque bien affiche ses propriétaires et l'historique de ses locataires, avec les périodes de vacance. Il a aussi des
-liens vers ses Documents, ses Interventions et ses Emprunts.
+Chaque tuile affiche les propriétaires du bien et l'historique de ses locataires, avec les périodes de vacance. Un clic
+sur la tuile ouvre la **fiche du bien** : ses propriétaires, ses locations, puis ses derniers documents, interventions,
+dépenses et emprunts. Chaque bloc a un lien « Tout voir » vers l'onglet correspondant, filtré sur le bien.
 
 Un bien qui a déjà eu un bail ne peut pas être supprimé, pour garder l'historique.
 
@@ -256,19 +257,21 @@ note dans Dépenses.
 
 ### Impôts
 
-C'est la préparation de la déclaration de revenus, à hauteur de vos parts. Trois blocs :
+C'est la préparation de la déclaration de revenus, à hauteur de vos parts. Quatre blocs :
 
 **1. Déclaration des revenus.** Vous choisissez l'année de revenus (par défaut, celle qui se déclare cette année) et
 pour qui : votre foyer, ou un copropriétaire d'un autre foyer (voir plus bas). L'écran donne :
 - **Les cases à remplir** sur la déclaration en ligne :
   - **2042** : 4BE (micro-foncier), 4BA (revenus fonciers au réel), 4BB et 4BC (déficit) ;
-  - **2042-C-PRO** : 5NI (déclarant 1) et 5OI (déclarant 2) pour la location meublée au micro-BIC.
+  - **2042-C-PRO** : 5NI (déclarant 1) et 5OI (déclarant 2) pour la location meublée au micro-BIC ;
+  - **2042-RICI** : la réduction Pinel (voir le bloc 2).
 - **Les points à vérifier** : seuil du micro dépassé, intérêts payés avant la location, déficits des années passées
   (case 4BD) à reprendre de votre avis d'impôt, lignes à contrôler.
 - **Une colonne de la 2044 par bien** en location nue ou Pinel : loyers (211), frais de gestion (221, 222),
   assurance (223), travaux (224), taxe foncière (227), copropriété (229, 230), intérêts d'emprunt (250) et résultat
   (263). Un clic sur une ligne montre ce qui la compose. Les lignes à zéro sont masquées.
 - **La location meublée** : recettes de chaque bien, et la part de chaque déclarant.
+- **La réduction Pinel** de l'année : période, base, taux, réduction et montant à déclarer.
 - **Récapitulatif PDF** : le même contenu, case par case, à garder ou à transmettre.
 
 Chaque montant compte l'année de sa date (encaissement du loyer, paiement de la dépense, échéance du prêt), avec votre
@@ -279,7 +282,18 @@ dans « Pour ». Vous obtenez ses chiffres sur les biens que vous détenez ensem
 pas connu de l'application, il reporte la ligne 211 en 4BE s'il est au micro-foncier, ou la colonne sur sa 2044 s'il
 est au réel. Transmettez-lui le PDF.
 
-**2. Foyer fiscal.** Si vous déclarez à deux (mariage, Pacs) et que l'autre déclarant a son propre compte, reliez vos
+**2. Réduction Pinel** (si vous avez un bien de nature Pinel). Pour chaque bien Pinel, « Renseigner » l'investissement :
+date de l'acte (en VEFA, la signature de l'acte), date d'achèvement (à laisser vide pendant la construction), prix de
+revient du logement entier (prix, frais de notaire et d'acquisition), engagement de location (6 ou 9 ans), prorogations
+de 3 ans, et la case Pinel + le cas échéant. L'application calcule la base (plafonds de 5 500 €/m² et de 300 000 €, à
+hauteur de votre part), le taux selon l'année d'acquisition, et l'échéancier de la réduction année par année.
+
+Dans la déclaration, la première année d'une période, la case de la 2042-RICI reçoit le **montant de l'investissement**
+(l'administration calcule la réduction) ; les années suivantes, la **fraction de réduction** de l'année. Les numéros de
+case changent chaque année : ils ne sont connus que pour les revenus 2025 ; sinon la page indique « à repérer ». Le
+plafonnement global des avantages fiscaux (10 000 € par foyer) est à vérifier vous-même.
+
+**3. Foyer fiscal.** Si vous déclarez à deux (mariage, Pacs) et que l'autre déclarant a son propre compte, reliez vos
 comptes :
 1. vous saisissez l'e-mail de connexion de l'autre déclarant et l'invitez ; vous devenez déclarant 1 ;
 2. l'autre déclarant accepte l'invitation depuis sa page Impôts.
@@ -288,12 +302,12 @@ Ensuite, la déclaration réunit les biens des deux déclarants, et le choix mic
 le foyer, dans tous les écrans. Chacun voit les chiffres fiscaux de l'autre. « Quitter le foyer » défait le lien :
 chacun retrouve ses propres choix.
 
-**3. Régime de votre foyer fiscal**, par année de revenus. Il se choisit séparément pour les **revenus fonciers**
+**4. Régime de votre foyer fiscal**, par année de revenus. Il se choisit séparément pour les **revenus fonciers**
 (micro-foncier ou réel) et pour la **location meublée** (micro-BIC ou réel). Le choix vaut pour les années suivantes,
 jusqu'au prochain changement. Sans choix, l'application retient le réel en foncier et le micro-BIC en meublé. Un bien
 Pinel impose le réel à tous les revenus fonciers du foyer.
 
-**Pas encore géré** : la liasse du meublé au réel (2031 / 2033, amortissements), la réduction Pinel, les meublés de
+**Pas encore géré** : la liasse du meublé au réel (2031 / 2033, amortissements), le Pinel outre-mer, les meublés de
 tourisme, la rénovation énergétique (ligne 224 bis) et les déficits des années passées.
 
 ### Interventions
@@ -340,6 +354,7 @@ C'est le référentiel de ce que l'application applique :
 - les dépenses ;
 - les cas particuliers, comme le local commercial ou les travaux faits soi-même ;
 - les **seuils et taux par année** ;
+- d'où vient chaque ligne de la déclaration, et les taux de la réduction Pinel ;
 - les simplifications connues et les sources officielles, avec leur date de relecture.
 
 À consulter en cas de doute sur un classement.

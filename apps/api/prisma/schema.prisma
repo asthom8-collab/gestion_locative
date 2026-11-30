@@ -125,6 +125,27 @@ model Property {
   interventions Intervention[]
   expenses      Expense[]
   loans         Loan[]
+  pinel         PinelInvestment?
+}
+
+// Réduction d'impôt Pinel (CGI art. 199 novovicies) : un investissement par bien, en métropole.
+// Prix de revient du logement entier ; la réduction est calculée à hauteur de la quote-part du foyer.
+model PinelInvestment {
+  id             String   @id @default(cuid())
+  property       Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId     String   @unique
+  // Date de l'acte (en VEFA : signature de l'acte de vente en l'état futur d'achèvement)
+  acquisitionDate DateTime
+  // Achèvement (déclaration d'achèvement, livraison) ; null tant que le logement est en construction
+  completionDate DateTime?
+  costPrice      Float
+  // Engagement de location initial : 6 ou 9 ans ; prorogations triennales (0 à 2 après 6 ans, 0 ou 1 après 9 ans)
+  initialYears   Int
+  extensions     Int      @default(0)
+  // Pinel + (quartier prioritaire ou critères de qualité) : taux non réduits en 2023 et 2024
+  pinelPlus      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 model Ownership {

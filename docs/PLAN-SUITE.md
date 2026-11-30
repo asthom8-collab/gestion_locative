@@ -54,7 +54,7 @@ reporter selon le régime du bien, avec le détail qui les justifie, et un expor
 Découpage retenu (2026-11-28) : **lot 1** dépenses du propriétaire et régime micro / réel par foyer et par année, seuils
 par année (fait) ; **lot 2** emprunts (plusieurs prêts par bien, import du tableau d'amortissement PDF avec aperçu et
 contrôles, saisie manuelle en secours, assurance emprunteur à part) ; **lot 3** page Impôts : 2044 ligne par ligne,
-micro-foncier, micro-BIC, récapitulatif PDF, par propriétaire au prorata des jours (fait le 2026-11-29, foyer fiscal compris) ; **lot 4** réduction Pinel.
+micro-foncier, micro-BIC, récapitulatif PDF, par propriétaire au prorata des jours (fait le 2026-11-29, foyer fiscal compris) ; **lot 4** réduction Pinel (fait le 2026-11-29).
 
 Décisions du 2026-11-29 (Thomas) :
 - **But** : générer, au moment de la déclaration, les annexes de chaque propriétaire pour ses biens, à hauteur de ses
@@ -74,7 +74,8 @@ Décisions du 2026-11-29 (Thomas) :
   - LMNP au réel en indivision : une seule liasse 2031 / 2033 pour le bien (niveau indivision), puis la quote-part
     du résultat de chacun sur sa 2042-C-PRO (5NA bénéfice, 5NY déficit). Sources non officielles, **à vérifier
     au BOFiP à l'étape 3** (ainsi que le suivi des déficits et amortissements reportés).
-  - Pinel en indivision : réduction au prorata des parts, à vérifier au lot 4.
+  - Pinel en indivision : réduction au prorata des parts (part du foyer à l'acquisition), plafond de 300 000 € par
+    contribuable appliqué à sa part (lot 4).
 
 Points structurants :
 - **Régime par bien et par année**, voire par copropriétaire (décision en attente) : `FiscalRegime` à compléter

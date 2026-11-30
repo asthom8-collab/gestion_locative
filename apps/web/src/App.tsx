@@ -8,6 +8,7 @@ import { BottomNav } from './components/layout/BottomNav'
 import { MobileHeader } from './components/layout/MobileHeader'
 import { Dashboard } from './pages/Dashboard'
 import { Properties } from './pages/Properties'
+import { PropertyDetail } from './pages/PropertyDetail'
 import { Tenants } from './pages/Tenants'
 import { Leases } from './pages/Leases'
 import { LeaseDetail } from './pages/LeaseDetail'
@@ -54,6 +55,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/properties" element={<Properties />} />
+                <Route path="/properties/:id" element={<PropertyDetail />} />
                 <Route path="/owners" element={<Owners />} />
                 <Route path="/tenants" element={<Tenants />} />
                 <Route path="/leases" element={<Leases />} />

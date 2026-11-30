@@ -11,6 +11,7 @@ import { Choice } from '../components/ui/Choice'
 import { AlertCircle, Trash2, ChevronRight } from '../components/icons'
 import { TaxReturnSection } from '../components/tax/TaxReturnSection'
 import { HouseholdCard } from '../components/tax/HouseholdCard'
+import { PinelCard } from '../components/tax/PinelCard'
 import type { TaxRegime } from '../types'
 
 const LAND: Record<TaxRegime, string> = { MICRO: 'Micro-foncier', REAL: 'Réel (2044)' }
@@ -41,9 +42,10 @@ export function Taxes() {
 
   return (
     <div>
-      <PageHeader title="Impôts" subtitle="Les montants à déclarer chaque année, le régime et le foyer fiscal" />
+      <PageHeader title="Impôts" subtitle="Les montants à déclarer chaque année, la réduction Pinel, le régime et le foyer fiscal" />
 
       <TaxReturnSection />
+      <PinelCard />
       <HouseholdCard />
 
       <Card className="p-5 mb-4">

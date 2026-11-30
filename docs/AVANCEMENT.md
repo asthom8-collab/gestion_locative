@@ -5,12 +5,12 @@
 > Description technique (API, modèle de données, règles métier, tests) : [ARCHITECTURE.md](ARCHITECTURE.md).
 > Guide utilisateur (fonctions, chaque onglet) : [GUIDE-UTILISATEUR.md](GUIDE-UTILISATEUR.md), à tenir à jour à chaque livraison.
 
-## ▶ Reprise — état au 2026-11-29 : Impôts (étape 2), lot 3 déclarations poussé ; lot 4 Pinel en cours
+## ▶ Reprise — état au 2026-11-30 : Impôts (étape 2), lots 1 à 4 poussés ; prochaine étape LMNP au réel
 
 ### Où en est le code
 - `main` (= `origin/main`) : phases 2, 3 (rapprochement, fusionnée le 2026-11-26 en un seul commit, branche supprimée),
-  4, 4 bis, Paiements, Documents. **Interventions** (2026-11-28, testées par Thomas). **Impôts lot 1** (2026-11-29, testé par Thomas, poussé). **Lot 2 emprunts** et guide utilisateur (2026-11-29, testés par Thomas, poussés). **Lot 3 déclarations** (2026-11-29, validé par Thomas sans revérifier chaque chiffre, poussé). Détail : HISTORIQUE.md. `npm run verify` : 180 tests API, 111 tests front.
-  Migrations `20261125090000_rapprochement_bancaire`, `20261125220000_connexion_bancaire`, `20261128073312_interventions`, `20261128160000_depenses_regime_fiscal`, `20261129115801_emprunts` et `20261129162916_foyer_fiscal`
+  4, 4 bis, Paiements, Documents. **Interventions** (2026-11-28, testées par Thomas). **Impôts lot 1** (2026-11-29, testé par Thomas, poussé). **Lot 2 emprunts** et guide utilisateur (2026-11-29, testés par Thomas, poussés). **Lot 3 déclarations** (2026-11-29, validé par Thomas sans revérifier chaque chiffre, poussé). **Lot 4 Pinel** et **fiche du bien** (2026-11-30, testés par Thomas, poussés). Détail : HISTORIQUE.md. `npm run verify` : 187 tests API, 113 tests front.
+  Migrations `20261125090000_rapprochement_bancaire`, `20261125220000_connexion_bancaire`, `20261128073312_interventions`, `20261128160000_depenses_regime_fiscal`, `20261129115801_emprunts` `20261129162916_foyer_fiscal` et `20261129201814_pinel`
   à appliquer (`npx prisma migrate deploy`) sur toute autre base (conteneurs compris : `api` et `web` redémarrent en boucle le 2026-11-28).
 
 ### Interventions (2026-11-28)
@@ -21,7 +21,18 @@ catégorie « Devis ») ; traitement fiscal calculé selon le régime du bien (r
   (`/tax-rules`, menu Référentiels), à tenir à jour avec `lib/interventionTax.ts`. Local commercial pris en compte.
 
 ### Impôts (2026-11-28) — découpage dans PLAN-SUITE.md § 2
-- **Suite** : lot 4 Pinel, puis LMNP au réel. **Test de bout en bout** de chaque module prévu en fin de parcours
+- **Prochaine session** : LMNP au réel (amortissements, liasse 2031 / 2033), voir PLAN-SUITE.md.
+- **Incident du 2026-11-30** : Docker a redémarré (mise à jour) et arrêté tous les conteneurs, base comprise →
+  « Erreur interne ». Relancer `docker compose up -d db` (la base n'a pas de redémarrage automatique).
+- **Lot 4 fait** (2026-11-29) : investissement Pinel par bien (`PinelInvestment` : acte, achèvement, prix de revient,
+  6 / 9 ans, prorogations, Pinel +), base plafonnée (5 500 €/m², 300 000 €, part du foyer), taux par année
+  d'acquisition, échéancier, case de la 2042-RICI (vérifiée sur le formulaire 2026 : 1re année = montant de
+  l'investissement, ensuite la fraction ; cases connues pour les revenus 2025 seulement). Métropole seulement ;
+  plafonnement global de 10 000 € signalé, pas calculé.
+- **Fiche du bien** (2026-11-30, demande de Thomas) : la tuile de l'onglet Biens ouvre `/properties/:id` (propriétaires,
+  baux, documents, interventions, dépenses, emprunts, liens « Tout voir ») ; remplace les petits liens. Testée, poussée
+  avec le lot 4.
+- **Suite** : LMNP au réel. **Test de bout en bout** de chaque module prévu en fin de parcours
   (décidé le 2026-11-29 : les chiffres du lot 3 n'ont pas été revérifiés un par un), voir PLAN-SUITE.md.
 - **Lot 3 fait** (2026-11-29) : page Impôts → **déclaration de l'année** (cases 4BA / 4BB / 4BC / 4BE, 5NI / 5OI ;
   une colonne de la 2044 par bien, lignes dépliables ; avertissements ; **récapitulatif PDF**), sélecteur foyer ou

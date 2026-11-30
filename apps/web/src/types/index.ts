@@ -647,7 +647,7 @@ export interface TaxReturnPeople {
 
 export interface TaxLineItem { label: string; date: string | null; amount: number; share: number }
 export interface TaxLine { code: string; label: string; amount: number; items: TaxLineItem[]; note?: string }
-export interface TaxBox { form: '2042' | '2042-C-PRO'; box: string; label: string; amount: number; declarant?: number }
+export interface TaxBox { form: '2042' | '2042-C-PRO' | '2042-RICI'; box: string; label: string; amount: number; declarant?: number }
 export interface TaxPropertyReturn {
   property: { id: string; name: string; address: string; zipCode: string; city: string; type: string; nature: FiscalRegime }
   kind: 'LAND' | 'FURNISHED'
@@ -670,6 +670,48 @@ export interface TaxReturn {
     deficit: { result: number; global: number; land: number } | null
   }
   furnished: { properties: TaxPropertyReturn[]; totals: { receipts: number } }
+  pinel: { items: TaxPinelItem[]; total: number }
   boxes: TaxBox[]
   warnings: string[]
+}
+
+/** Réduction Pinel d'une année pour un bien (période, base, fraction, case de la 2042-RICI). */
+export interface PinelYear {
+  phase: number
+  phaseLabel: string
+  rank: number
+  years: number
+  rate: number
+  base: number
+  reduction: number
+  boxAmount: number
+  box: string | null
+  boxLabel: string
+  startYear: number
+  endYear: number
+  notes: string[]
+}
+export interface TaxPinelItem { property: { id: string; name: string }; share: number; year: PinelYear }
+
+export interface PinelInvestment {
+  id: string
+  propertyId: string
+  acquisitionDate: string
+  completionDate: string | null
+  costPrice: number
+  initialYears: 6 | 9
+  extensions: number
+  pinelPlus: boolean
+}
+export interface PinelInput { acquisitionDate: string; completionDate: string | null; costPrice: number; initialYears: 6 | 9; extensions: number; pinelPlus: boolean }
+/** Bien Pinel du foyer : investissement saisi (ou non) et échéancier de la réduction. */
+export interface PinelEntry {
+  property: { id: string; name: string; surface: number; nature: FiscalRegime }
+  investment: PinelInvestment | null
+  share: number
+  base: number | null
+  rates: number[] | null
+  startYear: number | null
+  schedule: { year: number; phaseLabel: string; rate: number; reduction: number }[]
+  total: number
 }

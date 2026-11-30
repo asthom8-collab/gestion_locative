@@ -41,6 +41,7 @@ const SPECIAL = [
 /** Simplifications de l'application à reprendre (étape Impôts). */
 const LIMITS = [
   'Déclaration : les déficits fonciers des années passées (case 4BD), les subventions et indemnités (ligne 213), les charges non récupérées au départ d’un locataire (ligne 225) et la rénovation énergétique (ligne 224 bis, plafond de 21 400 €) ne sont pas suivis : à ajouter à la main.',
+  'Pinel : métropole seulement (taux de l’outre-mer non gérés) ; cases de la 2042-RICI relues pour les revenus 2025 seulement (engagement initial ; prorogations : case à repérer) ; plafond de 300 000 € appliqué bien par bien (deux biens acquis la même année : à vérifier) ; plafonnement global de 10 000 € non calculé.',
   'Paiement partiel d’un loyer : la part du loyer (ligne 211) est comptée au prorata loyer / charges du montant reçu.',
   'Meublé : le type (longue durée, tourisme classé ou non) n’est pas encore saisi ; les seuils de la longue durée sont supposés.',
   'Copropriété : la ligne 230 reprend la part non déductible saisie sur les charges de l’année précédente ; le montant exact est celui de l’arrêté des comptes du syndic.',
@@ -70,12 +71,22 @@ const RETURN_LINES: [string, string][] = [
   ['4BA / 4BB / 4BC', 'Résultat de toutes les colonnes : bénéfice en 4BA ; déficit en 4BC dans la limite du plafond, la part due aux intérêts et l’excédent en 4BB.'],
   ['4BE', 'Micro-foncier : loyers bruts (ligne 211) de tous les biens en location nue.'],
   ['5NI / 5OI', 'Micro-BIC : recettes des meublés, charges comprises, par déclarant selon sa quote-part.'],
+  ['2042-RICI', 'Pinel : la 1re année d’une période, le montant de l’investissement ; ensuite, la fraction de réduction de l’année (bloc « Réduction Pinel »).'],
+]
+
+/** Réduction Pinel : taux de l'engagement initial et des prorogations triennales (métropole). */
+const PINEL_RATES: [string, string, string][] = [
+  ['Acquisition jusqu’en 2022, ou Pinel +', '12 % (puis + 6 %, + 3 %)', '18 % (puis + 3 %)'],
+  ['Acquisition en 2023', '10,5 % (puis + 4,5 %, + 2,5 %)', '15 % (puis + 2,5 %)'],
+  ['Acquisition en 2024', '9 % (puis + 3 %, + 2 %)', '12 % (puis + 2 %)'],
 ]
 
 const SOURCES = [
   { label: 'Notice de la déclaration 2044 (revenus 2025)', href: 'https://www.impots.gouv.fr/sites/default/files/formulaires/2044/2026/2044_5487.pdf' },
   { label: 'Brochure pratique 2026 : déclaration 2042-C-PRO (cases 5NG à 5NI des meublés)', href: 'https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/2042-CPRO.pdf' },
   { label: 'BOFiP, BOI-RFPI-BASE-20-80 : intérêts d’emprunt, dont ceux payés pendant la construction (§ 280)', href: 'https://bofip.impots.gouv.fr/doctrine/BOI-RFPI-BASE-20-80' },
+  { label: 'Formulaire 2042-RICI 2026 (revenus 2025) : cases Pinel', href: 'https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/2042-RICI.pdf' },
+  { label: 'Service-public : réduction d’impôt Pinel (taux, plafonds ; vérifié le 11 mars 2026)', href: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F31151' },
   { label: 'DGFiP : FAQ location meublée non professionnelle (seuils micro-BIC)', href: 'https://www.impots.gouv.fr/sites/default/files/media/1_metier/5_international/actualite/faq-lmnp-03_2026.pdf' },
   { label: 'BOFiP, BOI-RFPI-BASE-20-30-30 : travaux réalisés par le propriétaire lui-même', href: 'https://bofip.impots.gouv.fr/doctrine/BOI-RFPI-BASE-20-30-30' },
   { label: 'Code général des impôts, article 31 : charges déductibles des revenus fonciers (dont I-1° b et b bis)' },
@@ -217,7 +228,24 @@ export function TaxRules() {
       </Card>
 
       <Card className="p-5 mb-4">
-        <h3 className="font-semibold tracking-tight mb-2">7. Simplifications à reprendre</h3>
+        <h3 className="font-semibold tracking-tight mb-1">7. Réduction Pinel</h3>
+        <p className="text-sm text-slate-600 mb-3">
+          Acquisitions du 1er septembre 2014 au 31 décembre 2024. Base : prix de revient, dans la limite de 5 500 €/m² de surface
+          habitable et de 300 000 € par contribuable et par an, à hauteur de la part du foyer à l’acquisition. La réduction
+          commence l’année de l’achèvement (ou de l’acquisition d’un logement déjà achevé) et s’étale par parts égales : 1/6 ou
+          1/9 par an pendant l’engagement initial, 1/3 par an pendant une prorogation de 3 ans. Le logement doit être loué dans
+          les 12 mois suivant l’achèvement. Pinel + : quartier prioritaire ou critères de qualité, taux non réduits.
+        </p>
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-xs text-slate-500"><th className="font-medium pb-2">Taux (métropole)</th><th className="font-medium pb-2">Engagement de 6 ans</th><th className="font-medium pb-2">Engagement de 9 ans</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {PINEL_RATES.map(([who, six, nine]) => <tr key={who}><td className="py-1.5 pr-3">{who}</td><td className="py-1.5 pr-3 text-slate-600">{six}</td><td className="py-1.5 text-slate-600">{nine}</td></tr>)}
+          </tbody>
+        </table>
+      </Card>
+
+      <Card className="p-5 mb-4">
+        <h3 className="font-semibold tracking-tight mb-2">8. Simplifications à reprendre</h3>
         <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-600">{LIMITS.map(l => <li key={l}>{l}</li>)}</ul>
       </Card>
 

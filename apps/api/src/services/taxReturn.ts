@@ -29,6 +29,7 @@ async function loadProperties(groups: string[][], year: number): Promise<Propert
       // Charges de copropriété de l'année précédente : ligne 230
       expenses: { where: { date: { gte: from, lt: end } }, orderBy: { date: 'asc' } },
       interventions: { where: { date: { gte: start, lt: end } }, orderBy: { date: 'asc' } },
+      pinel: true,
       loans: { select: { label: true, installments: { where: { date: { gte: start, lt: end } }, orderBy: { rank: 'asc' } } } },
     },
   })
@@ -42,6 +43,9 @@ async function loadProperties(groups: string[][], year: number): Promise<Propert
     })),
     expenses: p.expenses.map((e) => ({ category: e.category, date: e.date, amount: e.amount, nonDeductibleAmount: e.nonDeductibleAmount, label: e.label })),
     interventions: p.interventions,
+    surface: p.surface,
+    pinel: p.pinel,
+    firstLeaseStart: p.leases.reduce<Date | null>((min, l) => (!min || l.startDate < min ? l.startDate : min), null),
     installments: p.loans.flatMap((l) => l.installments.map((i) => ({ date: i.date, interest: i.interest, insurance: i.insurance, loan: l.label }))),
   }))
 }

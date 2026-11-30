@@ -23,12 +23,13 @@ const taxReturn = (over: Record<string, unknown> = {}) => ({
     totals: { receipts: 1200, charges: 2620, interest: 280, result: -1700 }, deficit: { result: -1700, global: 1700, land: 0 },
   },
   furnished: { properties: [], totals: { receipts: 0 } },
+  pinel: { items: [], total: 0 },
   boxes: [{ form: '2042', box: '4BC', label: 'Déficit imputable sur le revenu global (plafond de 10700 €)', amount: 1700 }],
   warnings: ['Case 4BD (déficits fonciers des années antérieures non encore imputés) : à reprendre'],
   ...over,
 })
 const base = (over: Record<string, unknown> = {}) => ({
-  '/api/tax/profile': state(), '/api/tax/household': { status: 'NONE' }, '/api/tax/return/people': people(),
+  '/api/tax/profile': state(), '/api/tax/household': { status: 'NONE' }, '/api/tax/return/people': people(), '/api/tax/pinel': [],
   [`/api/tax/return/${Y}`]: taxReturn(), ...over,
 })
 
@@ -93,5 +94,32 @@ describe('page Impôts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accepter' }))
     expect(await screen.findByText(/Vous déclarez avec/)).toHaveTextContent('déclarant 2')
     expect(fetchMock.mock.calls.some(([u, i]) => u === '/api/tax/household/accept' && i?.method === 'POST')).toBe(true)
+  })
+
+  it('Pinel : saisie de l’investissement, réduction et case de la 2042-RICI dans la déclaration', async () => {
+    const pinelYear = { phase: 0, phaseLabel: 'engagement initial de 9 ans', rank: 1, years: 9, rate: 12, base: 247500, reduction: 3300,
+      boxAmount: 247500, box: '7SE', boxLabel: 'Pinel, engagement initial de 9 ans, 1re année : montant de l’investissement', startYear: 2025, endYear: 2033,
+      notes: ['Première année : joindre à la déclaration l’engagement de location (pièces à vérifier sur impots.gouv.fr).'] }
+    const fetchMock = mockApi(base({
+      '/api/tax/pinel': [{ property: { id: 'p2', name: 'Pinel Nantes', surface: 45, nature: 'PINEL' }, investment: null, share: 0, base: null, rates: null, startYear: null, schedule: [], total: 0 }],
+      'PUT /api/tax/pinel/p2': { id: 'i1' },
+      [`/api/tax/return/${Y}`]: taxReturn({
+        pinel: { items: [{ property: { id: 'p2', name: 'Pinel Nantes' }, share: 1, year: pinelYear }], total: 3300 },
+        boxes: [{ form: '2042-RICI', box: '7SE', label: `Pinel Nantes — ${pinelYear.boxLabel}`, amount: 247500 }],
+      }),
+    }))
+    renderWithProviders(<Taxes />)
+    expect(await screen.findByText('7SE')).toBeInTheDocument()
+    expect(screen.getByText('Réduction de l’année').closest('tr')).toHaveTextContent('3 300,00 €')
+    expect(screen.getByText(/joindre à la déclaration l’engagement/)).toBeInTheDocument()
+
+    expect(screen.getByText('Investissement à renseigner pour calculer la réduction')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Renseigner/ }))
+    fireEvent.change(screen.getByLabelText(/Date de l’acte/), { target: { value: '2024-03-15' } })
+    fireEvent.change(screen.getByLabelText(/Prix de revient/), { target: { value: '250 000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => String(u).includes('/tax/pinel/p2') && i?.method === 'PUT')).toBe(true))
+    const [, init] = fetchMock.mock.calls.find(([u, i]) => String(u).includes('/tax/pinel/p2') && i?.method === 'PUT')!
+    expect(JSON.parse(init!.body as string)).toEqual({ acquisitionDate: '2024-03-15', completionDate: null, costPrice: 250000, initialYears: 9, extensions: 0, pinelPlus: false })
   })
 })

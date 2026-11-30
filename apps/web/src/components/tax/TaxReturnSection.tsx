@@ -6,7 +6,7 @@ import { AlertCircle, ChevronRight, Download } from '../icons'
 import { useTaxReturn, useTaxReturnPeople } from '../../hooks/useTax'
 import { api } from '../../api/client'
 import { eur, fmtDate, FISCAL_REGIMES } from '../../lib/format'
-import type { TaxBox, TaxPropertyReturn } from '../../types'
+import type { TaxBox, TaxPinelItem, TaxPropertyReturn } from '../../types'
 
 const REGIME = { MICRO: 'micro', REAL: 'réel' } as const
 const TOTALS = ['215', '240', '263']
@@ -17,9 +17,9 @@ const pct = (n: number) => `${(Math.round(n * 10000) / 100).toLocaleString('fr-F
 function Boxes({ boxes }: { boxes: TaxBox[] }) {
   return (
     <ul className="divide-y divide-slate-100">
-      {boxes.map(b => (
-        <li key={`${b.form}-${b.box}`} className="flex items-center gap-3 py-2.5">
-          <span className="shrink-0 font-mono text-sm font-semibold bg-indigo-50 text-indigo-700 rounded-md px-2 py-1">{b.box}</span>
+      {boxes.map((b, i) => (
+        <li key={`${b.form}-${b.box}-${i}`} className="flex items-center gap-3 py-2.5">
+          <span className="shrink-0 font-mono text-sm font-semibold bg-indigo-50 text-indigo-700 rounded-md px-2 py-1">{b.box === '?' ? 'à repérer' : b.box}</span>
           <div className="flex-1 min-w-0">
             <p className="text-sm text-slate-900">{b.label}</p>
             <p className="text-xs text-slate-500">Déclaration {b.form}</p>
@@ -80,6 +80,28 @@ function PropertyColumn({ p, several }: { p: TaxPropertyReturn; several: boolean
   )
 }
 
+/** Réduction Pinel de l'année pour un bien : période, base, taux, montant à déclarer. */
+function PinelItem({ i }: { i: TaxPinelItem }) {
+  const y = i.year
+  return (
+    <Card className="p-5 mb-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+        <h4 className="font-semibold text-slate-900">{i.property.name}</h4>
+        <p className="text-xs text-slate-500">{y.phaseLabel}, {y.startYear} à {y.endYear} · année {y.rank} sur {y.years} · quote-part {pct(i.share)}</p>
+      </div>
+      <table className="w-full text-sm tabular-nums">
+        <tbody>
+          <tr className="border-t border-slate-100"><td className="py-1.5">Base (prix de revient plafonné, à hauteur de la part)</td><td className="text-right">{eur(y.base)}</td></tr>
+          <tr className="border-t border-slate-100"><td className="py-1.5">Taux de la période : {y.rate.toLocaleString('fr-FR')} %, soit 1/{y.years} par an</td><td /></tr>
+          <tr className="border-t border-slate-100 font-semibold"><td className="py-1.5">Réduction de l’année</td><td className="text-right">{eur(y.reduction)}</td></tr>
+          <tr className="border-t border-slate-100"><td className="py-1.5">{y.rank === 1 ? 'À déclarer : le montant de l’investissement' : 'À déclarer : la fraction de réduction'} {y.box ? `(case ${y.box})` : ''}</td><td className="text-right">{eur(y.boxAmount)}</td></tr>
+        </tbody>
+      </table>
+      {y.notes.map(n => <p key={n} className="text-xs text-amber-700 mt-1">{n}</p>)}
+    </Card>
+  )
+}
+
 /** Déclaration d'une année : cases à reporter, points à vérifier, colonne de chaque bien, récapitulatif PDF. */
 export function TaxReturnSection() {
   const thisYear = new Date().getFullYear()
@@ -89,7 +111,7 @@ export function TaxReturnSection() {
   const { data: r, isLoading, error } = useTaxReturn(year, forUser || undefined)
   const years = Array.from({ length: thisYear - 2018 }, (_, i) => thisYear - i)
   const several = (r?.members.length ?? 0) > 1
-  const empty = r && !r.land.properties.length && !r.furnished.properties.length
+  const empty = r && !r.land.properties.length && !r.furnished.properties.length && !r.pinel.items.length
 
   return (
     <section className="mb-6">
@@ -170,6 +192,12 @@ export function TaxReturnSection() {
             <>
               <h3 className="font-semibold tracking-tight mb-2 mt-4">Location meublée</h3>
               {r.furnished.properties.map(p => <PropertyColumn key={p.property.id} p={p} several={several} />)}
+            </>
+          )}
+          {r.pinel.items.length > 0 && (
+            <>
+              <h3 className="font-semibold tracking-tight mb-2 mt-4">Réduction d’impôt Pinel (2042-RICI)</h3>
+              {r.pinel.items.map(i => <PinelItem key={i.property.id} i={i} />)}
             </>
           )}
           <p className="text-xs text-slate-400">

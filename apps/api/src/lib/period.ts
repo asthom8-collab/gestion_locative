@@ -106,3 +106,6 @@ export function overlapDays(period: { start: Date; end: Date }, from: Date | nul
   const e = to && toUtcDay(to) < period.end ? toUtcDay(to) : period.end
   return s > e ? 0 : daysBetween(s, e)
 }
+
+/** Montant en euros pour un libellé : « 10 700 € », « 1 234,50 € » (espaces simples, lisibles dans le PDF). */
+export const euros = (n: number) => `${(Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} €`

@@ -1,9 +1,12 @@
 import { ExpenseCategory, FiscalRegime, InterventionDoneBy, InterventionNature, InterventionPayer, InterventionStatus, PropertyType, TaxRegime } from '@prisma/client'
 import { DatedShare, ownsAt } from './ownership'
-import { round2 } from './period'
+import { euros, round2 } from './period'
 import { taxTreatment } from './interventionTax'
 import { TaxParameters } from './taxParameters'
 import { RegimeChoice } from './taxRegime'
+import { PINEL_END, PINEL_START, PinelInvestmentInput, pinelYear, PinelYear } from './pinel'
+
+export { euros }
 
 /**
  * Déclaration de revenus d'une année pour un foyer (ou pour un copropriétaire, sur les biens partagés) :
@@ -41,14 +44,19 @@ export type PropertyInput = {
     status: InterventionStatus; paidBy: InterventionPayer; doneBy: InterventionDoneBy; fiscalNature: InterventionNature
   }[]
   installments: { date: Date; interest: number; insurance: number; loan: string }[]
+  surface: number
+  /** Investissement Pinel (réduction d'impôt), s'il est renseigné. */
+  pinel: PinelInvestmentInput | null
+  /** Début du premier bail (Pinel : location dans les 12 mois suivant l'achèvement). */
+  firstLeaseStart: Date | null
 }
 
 export type LineItem = { label: string; date: string | null; amount: number; share: number }
 export type TaxLine = { code: string; label: string; amount: number; items: LineItem[]; note?: string }
-export type Box = { form: '2042' | '2042-C-PRO'; box: string; label: string; amount: number; declarant?: number }
+export type Box = { form: '2042' | '2042-C-PRO' | '2042-RICI'; box: string; label: string; amount: number; declarant?: number }
 
 export type PropertyReturn = {
-  property: Omit<PropertyInput, 'ownerships' | 'payments' | 'expenses' | 'interventions' | 'installments' | 'rented'>
+  property: Omit<PropertyInput, 'ownerships' | 'payments' | 'expenses' | 'interventions' | 'installments' | 'rented' | 'surface' | 'pinel' | 'firstLeaseStart'>
   kind: 'LAND' | 'FURNISHED'
   regime: TaxRegime | null
   rented: boolean
@@ -63,8 +71,6 @@ export type PropertyReturn = {
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
-/** Montant en euros pour un libellé : « 10 700 € », « 1 234,50 € » (espaces simples, lisibles dans le PDF). */
-export const euros = (n: number) => `${(Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} €`
 const yearOf = (d: Date) => d.getUTCFullYear()
 
 /** Quote-part cumulée des membres à une date. */
@@ -191,6 +197,50 @@ export function landDeficit(receipts: number, charges: number, interest: number,
   return { result, global: round2(global), land: round2(deficit - global) }
 }
 
+export type PinelReturn = { property: { id: string; name: string }; share: number; year: PinelYear }
+
+/** Réduction Pinel de l'année pour chaque bien concerné, à hauteur de la part du foyer à l'acquisition. */
+export function pinelReturn(input: Pick<ReturnInput, 'year' | 'members' | 'properties'>) {
+  const { year } = input
+  const ids = input.members.map((m) => m.id)
+  const items: PinelReturn[] = []
+  const warnings: string[] = []
+  for (const p of input.properties) {
+    if (!p.pinel) {
+      if (p.nature === 'PINEL') warnings.push(`${p.name} : investissement Pinel non renseigné (page Impôts, bloc « Réduction Pinel »), la réduction n’est pas calculée.`)
+      continue
+    }
+    const inv = p.pinel
+    if (inv.acquisitionDate < PINEL_START || inv.acquisitionDate > PINEL_END) {
+      warnings.push(`${p.name} : acquisition hors de la période du Pinel (1er septembre 2014 au 31 décembre 2024), pas de réduction.`)
+      continue
+    }
+    const atAcquisition = shareOf(p.ownerships, ids, inv.acquisitionDate)
+    const share = atAcquisition || yearEndShare(p.ownerships, ids, year)
+    if (!share) continue
+    if (!inv.completionDate) {
+      if (inv.acquisitionDate.getUTCFullYear() <= year) warnings.push(`${p.name} : logement en construction, la réduction Pinel commencera l’année de l’achèvement.`)
+      continue
+    }
+    const y = pinelYear(inv, p.surface, share, year)
+    if (!y) continue
+    const deadline = new Date(inv.completionDate); deadline.setUTCFullYear(deadline.getUTCFullYear() + 1)
+    if (deadline.getUTCFullYear() <= year && (!p.firstLeaseStart || p.firstLeaseStart > deadline)) {
+      warnings.push(`${p.name} : la location doit commencer dans les 12 mois suivant l’achèvement (au plus tard le ${iso(deadline).split('-').reverse().join('/')}), sinon la réduction est remise en cause.`)
+    }
+    const share2 = yearEndShare(p.ownerships, ids, year)
+    if (Math.abs(share2 - share) > 0.0001) y.notes.push('La part du foyer a changé depuis l’acquisition : la base retient la part à l’acquisition (à vérifier).')
+    if (y.rank === 1 && y.phase === 0) y.notes.push('Première année : joindre à la déclaration l’engagement de location (pièces à vérifier sur impots.gouv.fr).')
+    if (y.rank === y.years && y.phase < (inv.initialYears === 6 ? 2 : 1)) y.notes.push(`Dernière année de la période : une prorogation de 3 ans est possible (elle se déclare l’année suivante).`)
+    if (!y.box) y.notes.push(year === 2025
+      ? 'Case non identifiée sur la 2042-RICI 2026 : à repérer sur le formulaire.'
+      : `Cases de la 2042-RICI ${year + 1} pas encore relues : repérer la ligne correspondante sur le formulaire.`)
+    items.push({ property: { id: p.id, name: p.name }, share, year: y })
+  }
+  if (items.length) warnings.push(`Réduction Pinel : plafonnement global des avantages fiscaux (10 000 € par foyer et par an, toutes réductions confondues) à vérifier.`)
+  return { items, total: items.reduce((s, i) => s + i.year.reduction, 0), warnings }
+}
+
 export function taxReturn(input: ReturnInput) {
   const { year, params, choice } = input
   const properties = input.properties.map((p) => propertyReturn(p, input)).filter((p): p is PropertyReturn => !!p)
@@ -238,13 +288,19 @@ export function taxReturn(input: ReturnInput) {
     warnings.push('Meublés de tourisme et chambres d’hôtes (cases 5NG, 5NH) : non gérés, les meublés sont comptés en location de longue durée.')
   }
 
+  const pinel = pinelReturn(input)
+  for (const i of pinel.items) {
+    boxes.push({ form: '2042-RICI', box: i.year.box ?? '?', label: `${i.property.name} — ${i.year.boxLabel}`, amount: i.year.boxAmount })
+  }
+
   return {
     year,
+    pinel: { items: pinel.items, total: pinel.total },
     regimes: { land: landRegime, furnished: furnishedRegime },
     land: { properties: land, totals: { receipts, charges: sum(land, '240'), interest: sum(land, '250'), result: round2(land.reduce((s, p) => s + p.result, 0)) }, deficit },
     furnished: { properties: furnished, totals: { receipts: round2(furnished.reduce((s, p) => s + p.result, 0)) } },
     boxes,
-    warnings: [...warnings, ...properties.flatMap((p) => p.warnings.map((w) => `${p.property.name} : ${w}`))],
+    warnings: [...warnings, ...pinel.warnings, ...properties.flatMap((p) => p.warnings.map((w) => `${p.property.name} : ${w}`))],
   }
 }
 

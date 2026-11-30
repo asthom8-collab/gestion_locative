@@ -118,6 +118,10 @@ export const api = {
     people: () => request<T.TaxReturnPeople>('/tax/return/people'),
     taxReturn: (year: number, forUserId?: string) => request<T.TaxReturn>(`/tax/return/${year}${query({ for: forUserId })}`),
     taxReturnPdfUrl: (year: number, forUserId?: string) => `/api/tax/return/${year}/pdf${query({ for: forUserId })}`,
+    pinel: () => request<T.PinelEntry[]>('/tax/pinel'),
+    setPinel: (propertyId: string, data: T.PinelInput) =>
+      request<T.PinelInvestment>(`/tax/pinel/${propertyId}`, { method: 'PUT', body: JSON.stringify(data) }),
+    deletePinel: (propertyId: string) => request<void>(`/tax/pinel/${propertyId}`, { method: 'DELETE' }),
   },
   irl: {
     list: () => request<T.IrlIndex[]>('/irl'),

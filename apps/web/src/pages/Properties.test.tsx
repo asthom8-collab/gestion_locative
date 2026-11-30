@@ -24,6 +24,9 @@ describe('page Biens', () => {
     expect(screen.getByText('Occupé')).toBeInTheDocument()
     expect(screen.getByText('LMNP')).toBeInTheDocument()
     expect(screen.getByText('Thomas Bailleur')).toBeInTheDocument()
+    // La tuile mène à la fiche du bien
+    expect(screen.getByText('T3 Lyon 3e').closest('a')).toHaveAttribute('href', '/properties/p1')
+    expect(screen.getByText('Parking Part-Dieu').closest('a')).toHaveAttribute('href', '/properties/p2')
   })
 
   it('déplie l’historique des locataires du bien', async () => {

@@ -8,6 +8,7 @@ import { taxProfilesService } from '../services/taxProfiles'
 import { AppError } from '../middlewares/errorHandler'
 import { householdsService } from '../services/households'
 import { taxReturnService } from '../services/taxReturn'
+import { pinelService } from '../services/pinel'
 
 // Impôts : choix micro / réel du foyer par année, seuils et taux par année de revenus
 const router = Router()
@@ -59,6 +60,26 @@ router.get('/return/:year/pdf', handle(async (req, res) => {
   const pdf = await taxReturnService.pdf(currentUser(req).id, year, forParam(req.query.for))
   res.type('application/pdf').setHeader('Content-Disposition', `inline; filename="recapitulatif-impots-${year}.pdf"`)
   res.send(pdf)
+}))
+
+// Réduction Pinel : investissement de chaque bien (prix de revient, dates, engagement) et échéancier
+const pinelSchema = z.object({
+  acquisitionDate: z.coerce.date(),
+  completionDate: z.coerce.date().nullable(),
+  costPrice: z.number().positive().max(10_000_000),
+  initialYears: z.union([z.literal(6), z.literal(9)]),
+  extensions: z.number().int().min(0).max(2),
+  pinelPlus: z.boolean(),
+})
+router.get('/pinel', handle(async (req, res) => {
+  res.json(await pinelService.list(currentUser(req).id))
+}))
+router.put('/pinel/:propertyId', validate(pinelSchema), handle(async (req, res) => {
+  res.json(await pinelService.set(currentUser(req).id, req.params.propertyId, req.body))
+}))
+router.delete('/pinel/:propertyId', handle(async (req, res) => {
+  await pinelService.remove(currentUser(req).id, req.params.propertyId)
+  res.status(204).end()
 }))
 
 export default router

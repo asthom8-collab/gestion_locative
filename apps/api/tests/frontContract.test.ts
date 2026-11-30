@@ -207,6 +207,23 @@ describe('contrat API ↔ front', () => {
     expect(claire.id).toBe(inv.partner.id)
   })
 
+  it('réduction Pinel : champs lus par le front', async () => {
+    const p = await createProperty({ fiscalRegime: 'PINEL' })
+    const saved = (await api().put(`/api/tax/pinel/${p.id}`).send({
+      acquisitionDate: '2024-03-15', completionDate: '2025-06-30', costPrice: 200000, initialYears: 9, extensions: 1, pinelPlus: false,
+    }).expect(200)).body
+    expect(keys(saved)).toEqual(expect.arrayContaining(['acquisitionDate', 'completionDate', 'costPrice', 'extensions', 'id', 'initialYears', 'pinelPlus', 'propertyId']))
+    const [e] = (await api().get('/api/tax/pinel').expect(200)).body
+    expect(keys(e)).toEqual(['base', 'investment', 'property', 'rates', 'schedule', 'share', 'startYear', 'total'])
+    expect(keys(e.property)).toEqual(['id', 'name', 'nature', 'surface'])
+    expect(keys(e.schedule[0])).toEqual(['phaseLabel', 'rate', 'reduction', 'year'])
+    const r = (await api().get('/api/tax/return/2025').expect(200)).body
+    expect(keys(r.pinel)).toEqual(['items', 'total'])
+    expect(keys(r.pinel.items[0])).toEqual(['property', 'share', 'year'])
+    expect(keys(r.pinel.items[0].property)).toEqual(['id', 'name'])
+    expect(keys(r.pinel.items[0].year)).toEqual(['base', 'box', 'boxAmount', 'boxLabel', 'endYear', 'notes', 'phase', 'phaseLabel', 'rank', 'rate', 'reduction', 'startYear', 'years'])
+  })
+
   it('dépenses et régime du foyer : champs lus par le front', async () => {
     const p = await createProperty()
     const created = (await api().post('/api/expenses').send({

@@ -60,7 +60,7 @@ export function taxReturnPdf(r: TaxReturnView): Promise<Buffer> {
     } else if (!r.boxes.length) {
       para('Aucune case : pas de revenus locatifs ni de charges cette année.', 10, 'black')
     }
-    for (const b of r.boxes) row(`${b.form} — case ${b.box} : ${b.label}`, eur(b.amount), { bold: true })
+    for (const b of r.boxes) row(`${b.form} — ${b.box === '?' ? 'case à repérer' : `case ${b.box}`} : ${b.label}`, eur(b.amount), { bold: true })
 
     if (r.warnings.length) {
       heading('À vérifier')
@@ -101,6 +101,20 @@ export function taxReturnPdf(r: TaxReturnView): Promise<Buffer> {
     if (r.furnished.properties.length) {
       heading('Location meublée')
       r.furnished.properties.forEach(property)
+    }
+    if (r.pinel.items.length) {
+      heading('Réduction d’impôt Pinel (2042-RICI)')
+      for (const i of r.pinel.items) {
+        const y = i.year
+        ensure(60)
+        doc.moveDown(0.4).font('Helvetica-Bold').fontSize(11).fillColor('black').text(i.property.name, x, doc.y, { width })
+        para(`${y.phaseLabel[0].toUpperCase()}${y.phaseLabel.slice(1)}, de ${y.startYear} à ${y.endYear} — année ${y.rank} sur ${y.years} — quote-part ${pct(i.share)}`)
+        row('Base (prix de revient plafonné, à hauteur de la part)', eur(y.base))
+        row(`Taux de la période : ${String(y.rate).replace('.', ',')} %, soit 1/${y.years} par an`, '')
+        row(`Réduction de l’année`, eur(y.reduction), { bold: true })
+        row(y.rank === 1 ? 'À déclarer cette année : le montant de l’investissement' : 'À déclarer cette année : la fraction de réduction', eur(y.boxAmount))
+        for (const n of y.notes) row(n, '', { indent: 14, size: 8, color: '#8a5a00' })
+      }
     }
   })
 }

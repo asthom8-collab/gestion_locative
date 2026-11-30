@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import type { TaxRegime } from '../types'
+import type { PinelInput, TaxRegime } from '../types'
 
 export const useTaxProfile = () => useQuery({ queryKey: ['tax-profile'], queryFn: api.tax.profile })
 export const useTaxParameters = () => useQuery({ queryKey: ['tax-parameters'], queryFn: api.tax.parameters, staleTime: Infinity })
@@ -44,3 +44,14 @@ function useHouseholdMutation<V>(fn: (v: V) => Promise<unknown>) {
 export const useInviteHousehold = () => useHouseholdMutation((email: string) => api.tax.invite(email))
 export const useAcceptHousehold = () => useHouseholdMutation((_: void) => api.tax.accept())
 export const useLeaveHousehold = () => useHouseholdMutation((_: void) => api.tax.leave())
+
+export const usePinel = () => useQuery({ queryKey: ['pinel'], queryFn: api.tax.pinel })
+function usePinelMutation<V>(fn: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['pinel'] }); qc.invalidateQueries({ queryKey: ['tax-return'] }) },
+  })
+}
+export const useSetPinel = () => usePinelMutation(({ propertyId, data }: { propertyId: string; data: PinelInput }) => api.tax.setPinel(propertyId, data))
+export const useDeletePinel = () => usePinelMutation((propertyId: string) => api.tax.deletePinel(propertyId))
