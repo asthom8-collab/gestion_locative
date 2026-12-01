@@ -9,9 +9,9 @@ import { eur, fmtDate, FISCAL_REGIMES } from '../../lib/format'
 import type { TaxBox, TaxPinelItem, TaxPropertyReturn } from '../../types'
 
 const REGIME = { MICRO: 'micro', REAL: 'réel' } as const
-const TOTALS = ['215', '240', '263']
+const TOTALS = ['215', '240', '263', 'CHG', 'BEF', 'RES']
 /** Lignes toujours affichées, même à zéro (les autres lignes vides sont masquées, comme dans le PDF). */
-const KEY_LINES = ['REC', '211', '215', '240', '250', '263']
+const KEY_LINES = ['REC', '211', '215', '240', '250', '263', 'RES']
 const pct = (n: number) => `${(Math.round(n * 10000) / 100).toLocaleString('fr-FR')} %`
 
 function Boxes({ boxes }: { boxes: TaxBox[] }) {
@@ -68,7 +68,7 @@ function PropertyColumn({ p, several }: { p: TaxPropertyReturn; several: boolean
               )),
             ]
           })}
-          {several && p.receiptsByMember.map(m => (
+          {several && p.byMember.map(m => (
             <tr key={m.userId} className="text-xs text-slate-600">
               <td /><td className="py-1 pl-3">Part du déclarant {m.declarant}</td><td className="py-1 text-right tabular-nums">{eur(m.amount)}</td>
             </tr>
@@ -191,6 +191,12 @@ export function TaxReturnSection() {
           {r.furnished.properties.length > 0 && (
             <>
               <h3 className="font-semibold tracking-tight mb-2 mt-4">Location meublée</h3>
+              {r.regimes.furnished === 'REAL' && (
+                <p className="text-sm text-slate-600 mb-2">
+                  Au réel, amortissements et reports se suivent dans l’onglet <Link to="/lmnp" className="text-indigo-600 hover:underline">LMNP au réel</Link>,
+                  avec le dossier PDF pour votre comptable.
+                </p>
+              )}
               {r.furnished.properties.map(p => <PropertyColumn key={p.property.id} p={p} several={several} />)}
             </>
           )}

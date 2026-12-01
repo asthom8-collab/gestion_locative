@@ -6,7 +6,7 @@ const NATURE: Record<string, string> = { NU: 'Location nue', PINEL: 'Location nu
 const REGIME: Record<string, string> = { MICRO: 'micro', REAL: 'réel' }
 const pct = (n: number) => `${Math.round(n * 10000) / 100} %`
 /** Lignes toujours affichées, même à zéro. */
-const KEY_LINES = ['REC', '211', '215', '240', '250', '263']
+const KEY_LINES = ['REC', '211', '215', '240', '250', '263', 'RES']
 const dmy = (s: string) => s.split('-').reverse().join('/')
 
 /** Récapitulatif PDF case par case : cases à reporter, avertissements, puis le détail de chaque bien. */
@@ -73,7 +73,7 @@ export function taxReturnPdf(r: TaxReturnView): Promise<Buffer> {
       para(`${p.property.address}, ${p.property.zipCode} ${p.property.city} — ${NATURE[p.property.nature]}${p.regime ? `, régime ${REGIME[p.regime]}` : ''} — quote-part ${pct(p.share)}${p.rented ? '' : ' — pas de location dans l’année'}`)
       // Lignes vides masquées, sauf les totaux et les lignes clés
       for (const l of p.lines.filter((l) => l.amount !== 0 || KEY_LINES.includes(l.code))) {
-        const total = ['215', '240', '263'].includes(l.code)
+        const total = ['215', '240', '263', 'CHG', 'BEF', 'RES'].includes(l.code)
         row(`${/^\d/.test(l.code) ? `Ligne ${l.code} — ` : ''}${l.label}`, eur(l.amount), { bold: total })
         for (const i of l.items) {
           const part = i.share !== i.amount ? ` (sur ${eur(i.amount)})` : ''
@@ -81,7 +81,7 @@ export function taxReturnPdf(r: TaxReturnView): Promise<Buffer> {
         }
         if (l.note) row(l.note, '', { indent: 14, size: 8, color: '#8a5a00' })
       }
-      for (const m of p.receiptsByMember.filter((m) => r.members.length > 1)) {
+      for (const m of p.byMember.filter((m) => r.members.length > 1)) {
         row(`Part du déclarant ${m.declarant}`, eur(m.amount), { indent: 14, size: 9 })
       }
     }

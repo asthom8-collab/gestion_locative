@@ -6,6 +6,7 @@ import { PropertyInput, taxReturn } from '../lib/taxReturn'
 import { taxReturnPdf } from '../lib/taxReturnPdf'
 import { taxProfilesRepository } from '../repositories/taxProfiles'
 import { householdOf } from './households'
+import { computeLmnp } from './lmnp'
 
 const fullName = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`.trim()
 const mm = (m: number, y: number) => `${String(m).padStart(2, '0')}/${y}`
@@ -33,7 +34,10 @@ async function loadProperties(groups: string[][], year: number): Promise<Propert
       loans: { select: { label: true, installments: { where: { date: { gte: start, lt: end } }, orderBy: { rank: 'asc' } } } },
     },
   })
+  // Meublés : comptes au réel (amortissements, reports) calculés sur le bien entier
+  const lmnp = new Map(await Promise.all(rows.filter((p) => p.fiscalRegime === 'LMNP').map(async (p) => [p.id, await computeLmnp(p.id, year)] as const)))
   return rows.map((p) => ({
+    lmnp: lmnp.get(p.id) ?? null,
     id: p.id, name: p.name, address: p.address, zipCode: p.zipCode, city: p.city, type: p.type, nature: p.fiscalRegime,
     ownerships: p.ownerships,
     rented: p.leases.some((l) => l.startDate < end && (!l.endDate || l.endDate >= start)),

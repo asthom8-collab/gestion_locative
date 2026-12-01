@@ -9,6 +9,8 @@ import { round2 } from './period'
  *   charges récupérables comprises dans les provisions de copropriété).
  * - Provisions de copropriété en revenus fonciers : déduites en entier l'année du paiement (2044, ligne 229), la part
  *   non déductible étant réintégrée l'année suivante (ligne 230, voir lib/taxReturn.ts).
+ * - Meublé au réel (BIC) : déductible en entier, part « non déductible » comprise, car les charges refacturées au
+ *   locataire sont comptées dans les recettes (voir lib/lmnp.ts).
  * Toutes les catégories sont déductibles au réel : taxe foncière, assurances (PNO, loyers impayés, emprunteur), frais de
  * gestion et de procédure, charges de copropriété. « Autre » : à n'utiliser que pour une dépense déductible.
  */
@@ -24,8 +26,11 @@ export function expenseTax(
     return { code: 'DEDUCTIBLE', amount: round2(e.amount),
       label: e.nonDeductibleAmount > 0 ? 'Déductible en entier (ligne 229) ; part non déductible réintégrée l’an prochain (ligne 230)' : 'Déductible des revenus fonciers (ligne 229)' }
   }
+  if (nature === 'LMNP') {
+    return { code: 'DEDUCTIBLE', amount: round2(e.amount),
+      label: e.nonDeductibleAmount > 0 ? 'Charge déductible en entier (la part refacturée au locataire est dans les recettes)' : 'Charge déductible' }
+  }
   const amount = round2(Math.max(0, e.amount - e.nonDeductibleAmount))
   if (amount === 0) return { code: 'NOT_DEDUCTIBLE', label: 'Non déductible', amount: 0 }
-  const where = nature === 'LMNP' ? 'Charge déductible' : 'Déductible des revenus fonciers'
-  return { code: 'DEDUCTIBLE', label: e.nonDeductibleAmount > 0 ? `${where} (hors part non déductible)` : where, amount }
+  return { code: 'DEDUCTIBLE', label: e.nonDeductibleAmount > 0 ? 'Déductible des revenus fonciers (hors part non déductible)' : 'Déductible des revenus fonciers', amount }
 }

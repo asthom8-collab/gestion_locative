@@ -5,6 +5,7 @@ import { taxTreatment } from './interventionTax'
 import { TaxParameters } from './taxParameters'
 import { RegimeChoice } from './taxRegime'
 import { PINEL_END, PINEL_START, PinelInvestmentInput, pinelYear, PinelYear } from './pinel'
+import { Deficit, LmnpLine, LmnpYear, priorDeficitBox } from './lmnp'
 
 export { euros }
 
@@ -49,6 +50,15 @@ export type PropertyInput = {
   pinel: PinelInvestmentInput | null
   /** Début du premier bail (Pinel : location dans les 12 mois suivant l'achèvement). */
   firstLeaseStart: Date | null
+  /** Meublé au réel : comptes et résultat du bien entier (services/lmnp.ts). */
+  lmnp?: LmnpResult | null
+}
+
+export type LmnpResult = {
+  opened: boolean
+  accounts: { lines: LmnpLine[]; receipts: number; charges: number }
+  current: LmnpYear | null
+  warnings: string[]
 }
 
 export type LineItem = { label: string; date: string | null; amount: number; share: number }
@@ -56,7 +66,7 @@ export type TaxLine = { code: string; label: string; amount: number; items: Line
 export type Box = { form: '2042' | '2042-C-PRO' | '2042-RICI'; box: string; label: string; amount: number; declarant?: number }
 
 export type PropertyReturn = {
-  property: Omit<PropertyInput, 'ownerships' | 'payments' | 'expenses' | 'interventions' | 'installments' | 'rented' | 'surface' | 'pinel' | 'firstLeaseStart'>
+  property: Omit<PropertyInput, 'ownerships' | 'payments' | 'expenses' | 'interventions' | 'installments' | 'rented' | 'surface' | 'pinel' | 'firstLeaseStart' | 'lmnp'>
   kind: 'LAND' | 'FURNISHED'
   regime: TaxRegime | null
   rented: boolean
@@ -65,8 +75,10 @@ export type PropertyReturn = {
   lines: TaxLine[]
   /** Location nue : ligne 263 ; meublé : recettes. */
   result: number
-  /** Meublé : recettes de chaque déclarant (2042-C-PRO, une colonne par déclarant). */
-  receiptsByMember: { userId: string; declarant: number; amount: number }[]
+  /** Meublé : montant de chaque déclarant (2042-C-PRO, une colonne par déclarant) : recettes au micro, résultat au réel. */
+  byMember: { userId: string; declarant: number; amount: number }[]
+  /** Meublé au réel : déficits antérieurs encore reportables au 1er janvier, à hauteur de la part du foyer. */
+  priorDeficits: Deficit[]
   warnings: string[]
 }
 
@@ -115,14 +127,31 @@ export function propertyReturn(p: PropertyInput, input: Pick<ReturnInput, 'year'
   if (!p.rented && !payments.length && !expenses.length && !installments.length && !works) return null
 
   if (kind === 'FURNISHED') {
+    const lm = p.lmnp?.current
+    if (regime === 'REAL' && p.lmnp && lm) {
+      // Réel : comptes du bien entier (services/lmnp.ts) ramenés à la part du foyer au 31/12
+      const scaled = (code: string, label: string, amount: number, items: LmnpLine['items'] = []): TaxLine => ({
+        code, label, amount: round2(amount * share), items: items.map((i) => ({ ...i, share: round2(i.amount * share) })),
+      })
+      const lines = [
+        ...p.lmnp.accounts.lines.map((l) => scaled(l.code, l.label, l.amount, l.items)),
+        scaled('CHG', 'Total des charges (hors amortissements)', lm.charges),
+        scaled('BEF', 'Résultat avant amortissements', lm.beforeDepreciation),
+        scaled('DEP', `Amortissements déduits (dotation ${euros(lm.depreciation)}, différés repris ${euros(Math.max(0, lm.depreciationUsed - lm.depreciation))}, dans la limite du résultat)`, lm.depreciationUsed),
+        scaled('RES', lm.result >= 0 ? 'Bénéfice (estimation, à aligner sur la liasse)' : 'Déficit (estimation, à aligner sur la liasse)', lm.result),
+      ]
+      const byMember = input.members.map((m, i) => ({ userId: m.id, declarant: i + 1, amount: round2(lm.result * yearEndShare(p.ownerships, [m.id], year)) }))
+      const priorDeficits = lm.deficitsBefore.map((d) => ({ year: d.year, amount: round2(d.amount * share) }))
+      return { property, kind, regime, rented: p.rented, share, lines, result: round2(lm.result * share), byMember, priorDeficits, warnings: [...p.lmnp.warnings] }
+    }
     // Micro-BIC : recettes brutes, charges refacturées comprises
     const receipts = line('REC', 'Recettes encaissées (loyers et charges)', payments.map((x) => item(x.label, x.paymentDate, x.receivedAmount, at(x.paymentDate))))
-    const receiptsByMember = input.members.map((m, i) => ({
+    const byMember = input.members.map((m, i) => ({
       userId: m.id, declarant: i + 1,
       amount: round2(payments.reduce((s, x) => s + x.receivedAmount * shareOf(p.ownerships, [m.id], x.paymentDate), 0)),
     }))
-    if (regime === 'REAL') warnings.push('Meublé au réel : la liasse 2031 / 2033 (amortissements) sera préparée à l’étape « LMNP au réel ». Seules les recettes sont reprises ici.')
-    return { property, kind, regime, rented: p.rented, share, lines: [receipts], result: receipts.amount, receiptsByMember, warnings }
+    if (regime === 'REAL') warnings.push(...(p.lmnp?.warnings.length ? p.lmnp.warnings : ['Meublé au réel : résultat non calculé (onglet LMNP). Seules les recettes sont reprises ici.']))
+    return { property, kind, regime, rented: p.rented, share, lines: [receipts], result: receipts.amount, byMember, priorDeficits: [], warnings }
   }
 
   // Ligne 211 : loyers hors charges (les provisions remboursées par le locataire ne sont pas des recettes)
@@ -166,7 +195,7 @@ export function propertyReturn(p: PropertyInput, input: Pick<ReturnInput, 'year'
   return {
     property, kind, regime, rented: p.rented, share,
     lines: [l211, l215, l221, l222, l223, l224, l227, l229, l230, l240, l250, l263],
-    result: l263.amount, receiptsByMember: [], warnings,
+    result: l263.amount, byMember: [], priorDeficits: [], warnings,
   }
 }
 
@@ -277,7 +306,7 @@ export function taxReturn(input: ReturnInput) {
   const furnishedRegime = choice?.furnishedRegime ?? null
   if (furnished.length && furnishedRegime === 'MICRO') {
     input.members.forEach((m, i) => {
-      const amount = round2(furnished.reduce((s, p) => s + (p.receiptsByMember.find((r) => r.userId === m.id)?.amount ?? 0), 0))
+      const amount = round2(furnished.reduce((s, p) => s + (p.byMember.find((r) => r.userId === m.id)?.amount ?? 0), 0))
       if (amount > 0 || i === 0) {
         boxes.push({ form: '2042-C-PRO', box: i === 0 ? '5NI' : '5OI', declarant: i + 1, amount,
           label: `Micro-BIC, autres locations meublées (longue durée) : recettes brutes, déclarant ${i + 1} (abattement de 50 %)` })
@@ -286,6 +315,21 @@ export function taxReturn(input: ReturnInput) {
     const total = round2(furnished.reduce((s, p) => s + p.result, 0))
     if (total > params.microBicLongTerm.ceiling) warnings.push(`Recettes meublées de ${euros(total)} : au-delà de ${euros(params.microBicLongTerm.ceiling)}, le micro-BIC ne s’applique pas.`)
     warnings.push('Meublés de tourisme et chambres d’hôtes (cases 5NG, 5NH) : non gérés, les meublés sont comptés en location de longue durée.')
+  }
+  if (furnished.length && furnishedRegime === 'REAL') {
+    // Bénéfice (5NA / 5OA) ou déficit (5NY / 5OY) de chaque déclarant, puis déficits antérieurs (5GA à 5GJ)
+    input.members.forEach((m, i) => {
+      const amount = round2(furnished.reduce((s, p) => s + (p.byMember.find((r) => r.userId === m.id)?.amount ?? 0), 0))
+      if (amount > 0) boxes.push({ form: '2042-C-PRO', box: i === 0 ? '5NA' : '5OA', declarant: i + 1, amount, label: `Location meublée non professionnelle au réel : bénéfice, déclarant ${i + 1}` })
+      if (amount < 0) boxes.push({ form: '2042-C-PRO', box: i === 0 ? '5NY' : '5OY', declarant: i + 1, amount: -amount, label: `Location meublée non professionnelle au réel : déficit, déclarant ${i + 1} (imputable sur les seules locations meublées des 10 années suivantes)` })
+    })
+    const prior = new Map<number, number>()
+    for (const d of furnished.flatMap((p) => p.priorDeficits)) prior.set(d.year, round2((prior.get(d.year) ?? 0) + d.amount))
+    for (const [origin, amount] of [...prior].sort((a, b) => a[0] - b[0])) {
+      const box = priorDeficitBox(origin, year)
+      if (box) boxes.push({ form: '2042-C-PRO', box, amount, label: `Déficit de location meublée de ${origin} non encore déduit` })
+    }
+    warnings.push('Meublé au réel : la liasse 2031 / 2033 est établie par votre comptable (dossier PDF dans l’onglet LMNP) ; les montants ci-dessus sont une estimation, à reprendre de la liasse.')
   }
 
   const pinel = pinelReturn(input)
@@ -298,7 +342,7 @@ export function taxReturn(input: ReturnInput) {
     pinel: { items: pinel.items, total: pinel.total },
     regimes: { land: landRegime, furnished: furnishedRegime },
     land: { properties: land, totals: { receipts, charges: sum(land, '240'), interest: sum(land, '250'), result: round2(land.reduce((s, p) => s + p.result, 0)) }, deficit },
-    furnished: { properties: furnished, totals: { receipts: round2(furnished.reduce((s, p) => s + p.result, 0)) } },
+    furnished: { properties: furnished, totals: { receipts: sum(furnished, 'REC'), result: round2(furnished.reduce((s, p) => s + p.result, 0)) } },
     boxes,
     warnings: [...warnings, ...pinel.warnings, ...properties.flatMap((p) => p.warnings.map((w) => `${p.property.name} : ${w}`))],
   }

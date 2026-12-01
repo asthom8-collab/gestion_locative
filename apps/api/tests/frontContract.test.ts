@@ -193,7 +193,7 @@ describe('contrat API ↔ front', () => {
     expect(keys(r.land.deficit)).toEqual(['global', 'land', 'result'])
     expect(keys(r.furnished)).toEqual(['properties', 'totals'])
     const [col] = r.land.properties
-    expect(keys(col)).toEqual(['kind', 'lines', 'property', 'receiptsByMember', 'regime', 'rented', 'result', 'share', 'warnings'])
+    expect(keys(col)).toEqual(['byMember', 'kind', 'lines', 'priorDeficits', 'property', 'regime', 'rented', 'result', 'share', 'warnings'])
     expect(keys(col.property)).toEqual(['address', 'city', 'id', 'name', 'nature', 'type', 'zipCode'])
     const tf = col.lines.find((l: { code: string }) => l.code === '227')
     expect(keys(tf)).toEqual(['amount', 'code', 'items', 'label'])
@@ -222,6 +222,22 @@ describe('contrat API ↔ front', () => {
     expect(keys(r.pinel.items[0])).toEqual(['property', 'share', 'year'])
     expect(keys(r.pinel.items[0].property)).toEqual(['id', 'name'])
     expect(keys(r.pinel.items[0].year)).toEqual(['base', 'box', 'boxAmount', 'boxLabel', 'endYear', 'notes', 'phase', 'phaseLabel', 'rank', 'rate', 'reduction', 'startYear', 'years'])
+  })
+
+  it('LMNP au réel : champs lus par le front', async () => {
+    const p = await createProperty({ fiscalRegime: 'LMNP' })
+    await api().put(`/api/lmnp/${p.id}/setup`).send({ openingYear: 2025, deferredDepreciation: 0, deficits: [{ year: 2023, amount: 100 }] }).expect(200)
+    await api().post(`/api/lmnp/${p.id}/grid`).send({ price: 100000, startDate: '2020-01-01', furniture: 3000 }).expect(201)
+    const [e] = (await api().get('/api/lmnp?year=2025').expect(200)).body
+    expect(keys(e)).toEqual(['accounts', 'assets', 'current', 'history', 'opened', 'property', 'setup', 'share', 'warnings'])
+    expect(keys(e.property)).toEqual(['address', 'city', 'id', 'name', 'nature', 'zipCode'])
+    expect(keys(e.setup)).toEqual(['deferredDepreciation', 'deficits', 'openingYear'])
+    expect(keys(e.accounts)).toEqual(['charges', 'lines', 'receipts', 'toCapitalize'])
+    expect(keys(e.accounts.lines[0])).toEqual(['amount', 'code', 'items', 'label'])
+    expect(keys(e.assets[0])).toEqual(expect.arrayContaining(['amount', 'id', 'interventionId', 'kind', 'label', 'priorDepreciation', 'startDate', 'year', 'years']))
+    expect(keys(e.assets[0].year)).toEqual(['after', 'before', 'depreciation', 'net'])
+    expect(keys(e.current)).toEqual(['beforeDepreciation', 'charges', 'deferredAfter', 'deferredBefore', 'deficitsAfter', 'deficitsBefore',
+      'deficitsUsed', 'depreciation', 'depreciationUsed', 'receipts', 'result', 'year'])
   })
 
   it('dépenses et régime du foyer : champs lus par le front', async () => {

@@ -162,6 +162,21 @@ colocation (pas dans le schéma, voir ARCHITECTURE.md § 4.3). Le dossier locata
 
 ## Journal
 
+### 2026-12-01
+- LMNP au réel testé par Thomas (démo « Démo LMNP réel »), commité et poussé. API de dev relancée (arrêtée : « Erreur réseau » sur le front).
+
+### 2026-11-30
+- **LMNP au réel** (étape 3 de PLAN-SUITE.md) : modèles `LmnpSetup` et `LmnpAsset` (migration `20261130111221_lmnp_reel`,
+  qui supprime `LmnpEntry`, vide et jamais utilisée) ; `lib/lmnp.ts` (grille de composants, amortissement linéaire
+  prorata 360 j avec reprise du cumul, enchaînement des années : amortissements différés CGI 39 C, déficits 10 ans,
+  comptes de l'année, cases 5GA à 5GJ) ; `services/lmnp.ts` (`computeLmnp`, ouverture, grille, immobilisations, travaux
+  immobilisés) ; routes `/api/lmnp…` ; dossier PDF du comptable (`lib/lmnpPdf.ts`) ; déclaration : compte de résultat du
+  meublé au réel et cases 5NA / 5OA, 5NY / 5OY, 5GA à 5GJ (relues sur la 2042-C-PRO 2026) ; `expenseTax` : dépenses
+  du meublé déduites en entier. Front : onglet `/lmnp` (menu Finances), modales de reprise, grille et immobilisation,
+  lien depuis la déclaration, section 8 des Règles fiscales. Démo `npm run demo:lmnp`. 194 tests API, 116 tests front.
+- Incident : Docker redémarré (mise à jour) a arrêté la base ; l'API de dev renvoyait « Erreur interne ». Base relancée,
+  ancienne instance de l'API (port 3002 occupé, schéma d'avant le Pinel) arrêtée.
+
 ### 2026-11-29
 - Environnement de test relancé (API de dev redémarrée sur 3002 avec le client Prisma à jour).
 - Impôts lot 1 testé par Thomas, commité et poussé (`df78fc5`), CI verte.

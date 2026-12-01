@@ -103,6 +103,12 @@ middlewares/   validate, errorHandler (AppError → JSON { error }, zod → 400 
 | `GET /api/tax/household`, `POST /api/tax/household/invite` (`{email}`), `POST /api/tax/household/accept`, `DELETE /api/tax/household` | Foyer fiscal de deux comptes : `{status: NONE, INVITED, TO_ACCEPT, LINKED, declarant, partner}` ; celui qui invite est déclarant 1, l'autre accepte ; `DELETE` refuse, annule ou quitte |
 | `GET /api/tax/return/people` | Déclarants du foyer et copropriétaires (d'un autre foyer) des biens du foyer |
 | `GET /api/tax/pinel`, `PUT /api/tax/pinel/:propertyId`, `DELETE /api/tax/pinel/:propertyId` | Réduction Pinel : biens Pinel du foyer avec leur investissement (`acquisitionDate`, `completionDate`, `costPrice`, `initialYears` 6 ou 9, `extensions`, `pinelPlus`), base, taux et échéancier à hauteur de la part du foyer ; acquisition hors 01/09/2014–31/12/2024 ou prorogations en trop : 400 |
+| `GET /api/lmnp?year=` | Meublés au réel du foyer (nature LMNP ou suivi ouvert) : part du foyer au 31/12, suivi (`opened`, `setup`), comptes de l'année (`accounts.lines`, `receipts`, `charges`, `toCapitalize`), immobilisations avec l'amortissement de l'année (`year.before/depreciation/after/net`), année courante et historique depuis l'ouverture (`current`, `history`), avertissements |
+| `GET /api/lmnp/:propertyId/pdf?year=` | Dossier PDF pour le comptable (synthèse, compte de résultat, immobilisations, déficits, reprise, points à vérifier) |
+| `PUT/DELETE /api/lmnp/:propertyId/setup` | Ouverture du suivi : `openingYear`, `deferredDepreciation`, `deficits` [{ year, amount }] des 10 années précédant l'ouverture (sinon 400) |
+| `POST /api/lmnp/:propertyId/grid` | Répartit `price` (frais compris) selon la grille et ajoute le mobilier (`furniture`) ; 409 si les composants existent |
+| `POST /api/lmnp/:propertyId/assets`, `PUT/DELETE /api/lmnp/assets/:id` | Immobilisations (`kind`, `label`, `amount`, `startDate`, `years`, `priorDepreciation` ≤ `amount`) |
+| `POST /api/lmnp/capitalize/:interventionId` | Immobilise des travaux (WORKS, 10 ans, à leur date) ; 409 si déjà fait |
 | `GET /api/tax/return/:year[?for=userId]`, `GET /api/tax/return/:year/pdf` | Déclaration de l'année : cases (`boxes`), colonnes de la 2044 par bien (`land.properties[].lines[]` avec le détail), meublés, déficit, avertissements ; `for` = copropriétaire d'un autre foyer (biens partagés, sans régime) ; récapitulatif PDF case par case |
 | `POST /api/interventions`, `GET/PATCH/DELETE /api/interventions/:id` | Création `{propertyId, leaseId?, title, kind, date, status?, doneBy?, providerName?, cost, paidBy?, fiscalNature?, notes?}` (bail d'un autre bien : 400), lecture, modification (le bien ne change pas), suppression (les factures restent dans les documents du bien) |
 | `GET/POST /api/bank-accounts`, `PATCH/DELETE /api/bank-accounts/:id {name}` | Comptes bancaires de l'utilisateur (`transactionCount`, `toMatchCount` = encaissements à rapprocher, `lastTransactionDate`) ; suppression refusée (409) si une opération est rapprochée |
@@ -166,7 +172,9 @@ erDiagram
   Property ||--o{ Charge : ""
   Lease ||--o{ ChargeRegularization : ""
   Lease ||--o{ RentRevision : ""
-  Property ||--o{ LmnpEntry : ""
+  Property ||--o| LmnpSetup : "suivi au réel"
+  Property ||--o{ LmnpAsset : "immobilisations"
+  Intervention ||--o| LmnpAsset : "travaux immobilisés"
   Lease ||--o{ Document : ""
   Property ||--o{ Document : ""
   Tenant ||--o{ Document : ""
@@ -315,11 +323,20 @@ erDiagram
     string source "INSEE, MANUAL"
     datetime publishedAt
   }
-  LmnpEntry {
+  LmnpSetup {
+    string propertyId FK "unique"
+    int openingYear "1re année calculée"
+    float deferredDepreciation "différés repris"
+    json deficits "[{ year, amount }]"
+  }
+  LmnpAsset {
     string propertyId FK
-    int year
-    LmnpEntryType type
-    float amount
+    LmnpAssetKind kind
+    float amount "valeur d'origine"
+    datetime startDate "mise en service"
+    int years "0 = non amortissable"
+    float priorDepreciation "cumul repris"
+    string interventionId FK "unique, null"
   }
   Document {
     string label
@@ -428,7 +445,8 @@ erDiagram
 | RentRevision | Historique des révisions IRL d'un bail (valeurs avant/après) | 4 | oui |
 | IrlIndex | Indices IRL de l'INSEE, importés chaque jour (ou saisis à la main) | 4, 4 bis | oui |
 | Notification | Notification d'un propriétaire (rappel de révision, régularisation à refaire, essai) ; unique par `(userId, kind, leaseId, dueDate)` | 4 bis | oui |
-| LmnpEntry | Écritures comptables LMNP | 5 | non |
+| LmnpSetup | Ouverture du suivi au réel d'un meublé (un au plus) : 1re année calculée, amortissements différés et déficits repris de la dernière liasse. Remplace `LmnpEntry` (vide, jamais utilisée). Migration `20261130111221_lmnp_reel` | LMNP au réel | oui |
+| LmnpAsset | Immobilisation d'un meublé : composant, mobilier ou travaux (lien unique vers l'intervention), valeur, mise en service, durée, cumul repris | LMNP au réel | oui |
 | Document | Fichiers rattachés à un bail **ou** à un bien (contrainte `Document_owner_check`), dans `storage/documents/` ; `tenantId` prévu pour le dossier locataire, pas encore utilisé | US-04 | oui |
 | Intervention | Travaux d'un bien (bail facultatif) : type, état, réalisée par, payée par, nature fiscale ; supprimée avec le bien (cascade), bail détaché s'il disparaît ; factures et devis dans `Document.interventionId` (gardés, lien retiré, si l'intervention est supprimée) | interventions | oui |
 | Expense | Dépense du propriétaire hors travaux (taxe foncière, assurances, gestion, copropriété, assurance emprunteur), comptée l'année du paiement, avec sa part non déductible ; supprimée avec le bien ; justificatifs dans `Document.expenseId` (gardés si la dépense est supprimée) | impôts (lot 1) | oui |
@@ -562,7 +580,8 @@ Il faudra une migration au moment de faire l'écran concerné :
   4BB = intérêts − recettes + excédent ; sinon 4BC = min(déficit, plafond), 4BB = reste. Micro-foncier : 4BE = Σ 211
   (seuil vérifié) ; un bien Pinel impose le réel au foyer. Meublé micro-BIC : recettes charges comprises, 5NI
   (déclarant 1) / 5OI (déclarant 2) de la 2042-C-PRO (cases 5ND / 5OD supprimées pour les revenus 2025). Meublé au
-  réel : recettes seulement (liasse à l'étape LMNP). Intérêts sans location dans l'année : déduits avec un
+  réel : comptes et résultat du bien entier (`computeLmnp`, voir ci-dessous) ramenés à la part du foyer au 31/12,
+  bénéfice en 5NA / 5OA ou déficit en 5NY / 5OY par déclarant, déficits antérieurs en 5GA (N-10) à 5GJ (N-1). Intérêts sans location dans l'année : déduits avec un
   avertissement (BOI-RFPI-BASE-20-80 § 280). Non suivis : 4BD, 213, 225, 224 bis. Copropriétaire d'un autre foyer
   (`?for=`) : biens partagés, sa quote-part, sans régime ni cases (sauf la 2042-RICI du Pinel).
 - **Réduction Pinel** (`lib/pinel.ts`, `services/pinel.ts`, `pinelReturn` dans `lib/taxReturn.ts`) : base = min(prix de
@@ -574,8 +593,20 @@ Il faudra une migration au moment de faire l'écran concerné :
   7QR/7QS (2023), 7SD/7SE (2024), Pinel + 7VD/7VE (2023) et 7VW/7VX (2024) ; reports 7JN… 7KO selon l'année de début ;
   autres années ou prorogations : « à repérer ». Avertissements : investissement non saisi, en construction, location
   pas commencée dans les 12 mois de l'achèvement, plafonnement global de 10 000 €. Métropole seulement.
-- **Dépenses** (`lib/expenseTax.ts`) : au réel, déductibles (foncier) ou en charges (meublé) hors part non déductible
-  (TEOM, charges récupérables) ; au micro, rien. Provisions de copropriété en foncier : déductibles en entier
+- **LMNP au réel** (`lib/lmnp.ts`, `services/lmnp.ts`, PDF `lib/lmnpPdf.ts`) : calcul du bien entier, comme la liasse
+  que dépose le comptable. Comptes de l'année (`lmnpAccounts`) : recettes = loyers et charges encaissés ; charges =
+  dépenses en entier (charges refacturées comprises dans les recettes), interventions déductibles, intérêts, assurance
+  et frais des échéances, assurance emprunteur ; améliorations non immobilisées signalées (`toCapitalize`).
+  Amortissement (`assetYear`) linéaire, prorata en jours base 360 la 1re année, cumul repris (`priorDepreciation`)
+  pour un bien mis en service avant l'ouverture, arrêt à la valeur ; terrain 0. Enchaînement (`lmnpYears`) depuis
+  `openingYear` : résultat avant amortissements A ; si A > 0, amortissements déduits = min(A, dotation + différés),
+  le reste différé (CGI art. 39 C) ; si A ≤ 0, déficit = A et dotation différée. Déficits reportables 10 ans (CGI art.
+  156 I 1° ter), imputés sur les bénéfices suivants, les plus anciens d'abord (estimation : l'administration impute).
+  Grille proposée (`LMNP_GRID`) : terrain 15 %, gros œuvre 50 % / 50 ans, façade-toiture 10 % / 25 ans, installations
+  15 % / 20 ans, agencements 10 % / 10 ans ; mobilier 7 ans, travaux 10 ans. Avertissements : suivi non ouvert, pas
+  d'immobilisation, travaux à immobiliser, recettes > 23 000 € (LMP possible). Exemple : `npm run demo:lmnp`.
+- **Dépenses** (`lib/expenseTax.ts`) : au réel, déductibles des revenus fonciers hors part non déductible (TEOM,
+  charges récupérables), en charges en entier pour un meublé (BIC : la part refacturée est dans les recettes) ; au micro, rien. Provisions de copropriété en foncier : déductibles en entier
   (ligne 229), la part non déductible étant réintégrée l'année suivante (ligne 230). Seuils et taux par année : `lib/taxParameters.ts` (à relire chaque
   année ; une année absente reprend la dernière, « à confirmer »). Exemple en base : `npm run demo:depenses`.
 - **Emprunts** : lecture du « Plan de remboursement » PDF (`lib/loanSchedulePdf.ts`, pdfjs 3 en CommonJS) : texte
@@ -600,7 +631,7 @@ Il faudra une migration au moment de faire l'écran concerné :
   dépenses faites à la charge du propriétaire, déductible, à amortir, prévues.
   Ces règles, leurs cas particuliers, les simplifications à reprendre et les sources sont présentés dans l'application
   (référentiel `/tax-rules`, `pages/TaxRules.tsx`) : **à tenir à jour en même temps que `lib/interventionTax.ts`,
-  `lib/expenseTax.ts`, `lib/taxRegime.ts`, `lib/taxParameters.ts`, `lib/taxReturn.ts` et `lib/pinel.ts`**.
+  `lib/expenseTax.ts`, `lib/taxRegime.ts`, `lib/taxParameters.ts`, `lib/taxReturn.ts`, `lib/pinel.ts` et `lib/lmnp.ts`**.
   Exemple en base : `npm run demo:interventions` (bien « Démo interventions LMNP » et interventions sur les autres biens de démo).
 - **Dates** : stockées en UTC à minuit. Les calculs de période se font en UTC des deux côtés.
 
@@ -647,6 +678,7 @@ src/components/icons.tsx   point d'entrée unique des icônes lucide-react
 | `/interventions?property&kind&year` | Interventions : filtres (bien, type, année), totaux, liste avec traitement fiscal, factures et devis (ajout rattaché), fenêtre de saisie (`components/interventions/InterventionModal` : bail en cours proposé selon la date, aide sur la nature fiscale et les travaux faits soi-même). Lien « Interventions » sur chaque bien, bloc « Interventions pendant le bail » sur la fiche du bail |
 | `/expenses?property&category&year` | Dépenses : filtres, totaux (payé, déductible, part non déductible), liste avec traitement fiscal et justificatifs (ajout rattaché), fenêtre de saisie (`components/expenses/ExpenseModal` : aide par catégorie, part non déductible pour la taxe foncière, la copropriété et « Autre ») |
 | `/taxes` | Impôts : déclaration de l'année (`components/tax/TaxReturnSection` : année, foyer ou copropriétaire, cases à remplir, avertissements, colonne de la 2044 par bien avec lignes dépliables, meublés, récapitulatif PDF), réduction Pinel (`PinelCard` : saisie de l'investissement, base, taux, échéancier ; bloc Pinel de la déclaration), foyer fiscal (`HouseholdCard` : invitation, acceptation, départ), régime du foyer par année |
+| `/lmnp` | LMNP au réel (menu Finances) : année par pastilles, avis si le foyer est au micro-BIC ; par meublé : ouverture du suivi (`components/lmnp/LmnpModals` : `SetupModal` reprise des différés et des déficits par année), résultat de l'année (charges dépliables, amortissements déduits et différés, case 5NA / 5NY), immobilisations (`GridModal` grille avec aperçu, `AssetModal` saisie et cumul repris), travaux à immobiliser, dossier PDF pour le comptable |
 | `/loans?property&year` | Emprunts : filtres bien et année, totaux de l'année (intérêts, assurance et frais, part déductible), liste ; import du tableau PDF avec aperçu et contrôles (`components/loans/LoanImportModal`), saisie manuelle (`LoanManualModal`), fiche avec le cumul par année, le PDF et « Nouveau tableau » (`LoanDetailModal`) |
 | `/tax-rules` | Référentiel « Règles fiscales » : régime du foyer, natures des travaux (mêmes textes que l'aide du formulaire), tableau régime × nature, dépenses, cas particuliers, seuils par année (`GET /api/tax/parameters`), simplifications à reprendre, sources et date de relecture |
 | `/charges?year` | Charges récupérables par bien, par année ou par trimestre, répartition entre propriétaires successifs, liens vers la régularisation de chaque bail |

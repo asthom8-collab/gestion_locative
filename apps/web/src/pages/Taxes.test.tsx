@@ -16,13 +16,13 @@ const taxReturn = (over: Record<string, unknown> = {}) => ({
   land: {
     properties: [{
       property: { id: 'p1', name: 'T3 Lyon', address: '1 rue Test', zipCode: '69003', city: 'Lyon', type: 'APARTMENT', nature: 'NU' },
-      kind: 'LAND', regime: 'REAL', rented: true, share: 1, result: -1700, receiptsByMember: [], warnings: [],
+      kind: 'LAND', regime: 'REAL', rented: true, share: 1, result: -1700, byMember: [], priorDeficits: [], warnings: [],
       lines: [line('211', 'Loyers bruts encaissés (hors charges)', 1200, [{ label: 'Loyer de 01/2025', date: '2025-01-05', amount: 800, share: 800 }]),
         line('240', 'Total des frais et charges', 2620), line('250', 'Intérêts et frais d’emprunt', 280), line('263', 'Revenu ou déficit du bien', -1700)],
     }],
     totals: { receipts: 1200, charges: 2620, interest: 280, result: -1700 }, deficit: { result: -1700, global: 1700, land: 0 },
   },
-  furnished: { properties: [], totals: { receipts: 0 } },
+  furnished: { properties: [], totals: { receipts: 0, result: 0 } },
   pinel: { items: [], total: 0 },
   boxes: [{ form: '2042', box: '4BC', label: 'Déficit imputable sur le revenu global (plafond de 10700 €)', amount: 1700 }],
   warnings: ['Case 4BD (déficits fonciers des années antérieures non encore imputés) : à reprendre'],

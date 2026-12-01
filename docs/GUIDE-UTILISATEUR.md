@@ -3,8 +3,7 @@
 Ce guide présente l'application de gestion locative du point de vue du propriétaire : ce qu'elle fait, et à quoi
 sert chaque onglet du menu. La description technique est dans [ARCHITECTURE.md](ARCHITECTURE.md).
 
-> État au 2026-11-29. Pas encore disponible : la comptabilité LMNP au réel (liasse 2031 / 2033)
-> et les états des lieux (voir [AVANCEMENT.md](AVANCEMENT.md)).
+> État au 2026-11-30. Pas encore disponible : les états des lieux (voir [AVANCEMENT.md](AVANCEMENT.md)).
 
 ## Sommaire
 
@@ -13,7 +12,7 @@ sert chaque onglet du menu. La description technique est dans [ARCHITECTURE.md](
 3. [Le menu, onglet par onglet](#3-le-menu-onglet-par-onglet)
    - [Tableau de bord](#tableau-de-bord)
    - Patrimoine : [Biens](#biens) · [Propriétaires](#propriétaires) · [Locataires](#locataires) · [Locations](#locations-et-fiche-du-bail)
-   - Finances : [Loyers et quittances](#loyers-et-quittances) · [Paiements](#paiements) · [Synchro bancaire](#synchro-bancaire) · [Charges](#charges) · [Dépenses](#dépenses) · [Emprunts](#emprunts) · [Impôts](#impôts)
+   - Finances : [Loyers et quittances](#loyers-et-quittances) · [Paiements](#paiements) · [Synchro bancaire](#synchro-bancaire) · [Charges](#charges) · [Dépenses](#dépenses) · [Emprunts](#emprunts) · [Impôts](#impôts) · [LMNP au réel](#lmnp-au-réel)
    - Gestion : [Interventions](#interventions) · [Documents](#documents)
    - Référentiels : [Indices IRL](#indices-irl) · [Règles fiscales](#règles-fiscales)
    - [Notifications](#notifications) · [Paramètres](#paramètres)
@@ -32,6 +31,7 @@ sert chaque onglet du menu. La description technique est dans [ARCHITECTURE.md](
 | **Travaux et dépenses** | Elle suit les interventions et les dépenses du propriétaire, et donne leur traitement aux impôts selon le régime. | Interventions, Dépenses, Règles fiscales |
 | **Emprunts** | Elle lit le tableau d'amortissement PDF de la banque et donne, pour chaque année, les intérêts, l'assurance et les frais, ainsi que votre part déductible. | Emprunts |
 | **Impôts** | Elle prépare la déclaration de l'année, case par case, à hauteur des parts (2044, 2042, 2042-C-PRO, réduction Pinel en 2042-RICI), avec un récapitulatif PDF, pour votre foyer ou pour un copropriétaire. Elle tient le régime du foyer (micro ou réel) par année. | Impôts |
+| **LMNP au réel** | Pour un meublé au réel, elle tient les immobilisations et les amortissements, calcule le résultat (amortissements différés, déficits reportés) et prépare le dossier PDF du comptable qui établit la liasse 2031 / 2033. | LMNP au réel, Impôts |
 | **Documents** | Elle range les baux, diagnostics, factures, quittances et tableaux de prêt, par bien et par bail. | Documents |
 
 **Copropriété.** Un bien peut appartenir à plusieurs personnes, chacune avec sa quote-part et ses dates de
@@ -263,14 +263,16 @@ C'est la préparation de la déclaration de revenus, à hauteur de vos parts. Qu
 pour qui : votre foyer, ou un copropriétaire d'un autre foyer (voir plus bas). L'écran donne :
 - **Les cases à remplir** sur la déclaration en ligne :
   - **2042** : 4BE (micro-foncier), 4BA (revenus fonciers au réel), 4BB et 4BC (déficit) ;
-  - **2042-C-PRO** : 5NI (déclarant 1) et 5OI (déclarant 2) pour la location meublée au micro-BIC ;
+  - **2042-C-PRO** : 5NI (déclarant 1) et 5OI (déclarant 2) pour la location meublée au micro-BIC ; au réel,
+    5NA / 5OA (bénéfice) ou 5NY / 5OY (déficit), et 5GA à 5GJ pour les déficits des années passées (onglet LMNP au réel) ;
   - **2042-RICI** : la réduction Pinel (voir le bloc 2).
 - **Les points à vérifier** : seuil du micro dépassé, intérêts payés avant la location, déficits des années passées
   (case 4BD) à reprendre de votre avis d'impôt, lignes à contrôler.
 - **Une colonne de la 2044 par bien** en location nue ou Pinel : loyers (211), frais de gestion (221, 222),
   assurance (223), travaux (224), taxe foncière (227), copropriété (229, 230), intérêts d'emprunt (250) et résultat
   (263). Un clic sur une ligne montre ce qui la compose. Les lignes à zéro sont masquées.
-- **La location meublée** : recettes de chaque bien, et la part de chaque déclarant.
+- **La location meublée** : au micro-BIC, les recettes de chaque bien ; au réel, son compte de résultat (recettes,
+  charges, amortissements déduits, bénéfice ou déficit), calculé dans l'onglet LMNP au réel ; et la part de chaque déclarant.
 - **La réduction Pinel** de l'année : période, base, taux, réduction et montant à déclarer.
 - **Récapitulatif PDF** : le même contenu, case par case, à garder ou à transmettre.
 
@@ -307,8 +309,34 @@ chacun retrouve ses propres choix.
 jusqu'au prochain changement. Sans choix, l'application retient le réel en foncier et le micro-BIC en meublé. Un bien
 Pinel impose le réel à tous les revenus fonciers du foyer.
 
-**Pas encore géré** : la liasse du meublé au réel (2031 / 2033, amortissements), le Pinel outre-mer, les meublés de
-tourisme, la rénovation énergétique (ligne 224 bis) et les déficits des années passées.
+**Pas encore géré** : le Pinel outre-mer, les meublés de tourisme, la rénovation énergétique (ligne 224 bis) et les
+déficits fonciers des années passées (case 4BD).
+
+### LMNP au réel
+
+Pour un bien de nature « Location meublée (LMNP) » quand votre foyer est au **réel** en meublé (choix sur la page
+Impôts). La liasse 2031 / 2033 se dépose par télédéclaration ; votre comptable l'établit, l'application lui prépare le
+dossier. Les montants sont ceux du bien entier, comme sur la liasse ; la part de votre foyer va dans la déclaration.
+Choisissez l'année en haut de la page (pastilles). Pour chaque meublé :
+
+1. **Ouvrir le suivi.** Indiquez la première année que l'application calcule (en général, l'année à déclarer). Les
+   années d'avant restent celles de vos liasses déposées : reprenez de la dernière les **amortissements réputés
+   différés** et les **déficits** encore reportables, année par année. Pour un bien qui passe au réel, laissez-les à zéro.
+2. **Répartir le prix du bien.** Saisissez le prix d'acquisition frais compris, la date de mise en location et le
+   mobilier : l'application propose une grille (terrain 15 %, non amortissable ; gros œuvre 50 % sur 50 ans ; façade et
+   toiture 10 % sur 25 ans ; installations 15 % sur 20 ans ; agencements 10 % sur 10 ans ; mobilier sur 7 ans). Ouvrez
+   ensuite chaque composant pour ajuster montant et durée, et saisir les **amortissements déjà pratiqués** (dernière liasse).
+3. **Immobiliser les travaux.** Les travaux d'amélioration saisis dans Interventions ne sont pas des charges : le bouton
+   « Immobiliser » en fait une immobilisation amortie sur 10 ans (durée modifiable).
+4. **Lire le résultat.** Recettes, charges (dépliables), résultat avant amortissements, amortissements déduits et
+   différés, bénéfice ou déficit, et la case de la 2042-C-PRO. L'amortissement ne peut pas créer de déficit : ce qui
+   dépasse le résultat est différé, sans limite de durée. Un déficit se reporte 10 ans, sur les seules locations meublées.
+5. **Dossier pour le comptable** : le PDF reprend la synthèse, le compte de résultat détaillé, le tableau des
+   immobilisations et des amortissements, les déficits et la reprise, avec les points à vérifier.
+
+En meublé au réel, les dépenses se déduisent en entier (taxe d'ordures ménagères et charges récupérables comprises),
+car les charges que vous refacturez au locataire sont comptées dans les recettes. Les chiffres de la liasse établie par
+le comptable font foi : reportez-les s'ils diffèrent.
 
 ### Interventions
 
@@ -354,7 +382,8 @@ C'est le référentiel de ce que l'application applique :
 - les dépenses ;
 - les cas particuliers, comme le local commercial ou les travaux faits soi-même ;
 - les **seuils et taux par année** ;
-- d'où vient chaque ligne de la déclaration, et les taux de la réduction Pinel ;
+- d'où vient chaque ligne de la déclaration, les taux de la réduction Pinel et les règles du meublé au réel
+  (amortissements, déficits) ;
 - les simplifications connues et les sources officielles, avec leur date de relecture.
 
 À consulter en cas de doute sur un classement.
@@ -393,7 +422,8 @@ On y accède par « Compte / Profil » :
 | À l'anniversaire d'un bail | Réviser le loyer (rappel reçu à l'avance), envoyer l'avis | Notifications, fiche du bail |
 | À réception d'une facture | Saisir la dépense ou l'intervention, joindre le justificatif | Dépenses, Interventions |
 | En début d'année | Saisir les charges réelles de l'année passée, faire la régularisation de chaque bail, envoyer le décompte | Charges, fiche du bail |
-| Avant la déclaration (avril–mai) | Vérifier le régime du foyer ; importer le tableau de prêt à jour ; contrôler loyers, dépenses et intérêts de l'année ; télécharger le récapitulatif et reporter les cases | Impôts, Emprunts, Dépenses |
+| Début d'année (meublé au réel) | Immobiliser les travaux de l'année, vérifier les immobilisations, envoyer le dossier PDF au comptable | LMNP au réel |
+| Avant la déclaration (avril–mai) | Vérifier le régime du foyer ; importer le tableau de prêt à jour ; contrôler loyers, dépenses et intérêts de l'année ; télécharger le récapitulatif et reporter les cases (meublé au réel : chiffres de la liasse) | Impôts, Emprunts, Dépenses |
 
 ## 5. Bon à savoir
 

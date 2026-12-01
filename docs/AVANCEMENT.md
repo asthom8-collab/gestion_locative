@@ -5,12 +5,12 @@
 > Description technique (API, modèle de données, règles métier, tests) : [ARCHITECTURE.md](ARCHITECTURE.md).
 > Guide utilisateur (fonctions, chaque onglet) : [GUIDE-UTILISATEUR.md](GUIDE-UTILISATEUR.md), à tenir à jour à chaque livraison.
 
-## ▶ Reprise — état au 2026-11-30 : Impôts (étape 2), lots 1 à 4 poussés ; prochaine étape LMNP au réel
+## ▶ Reprise — état au 2026-12-01 : LMNP au réel testé et poussé ; suite : mise en ligne ou états des lieux (à choisir avec Thomas)
 
 ### Où en est le code
 - `main` (= `origin/main`) : phases 2, 3 (rapprochement, fusionnée le 2026-11-26 en un seul commit, branche supprimée),
-  4, 4 bis, Paiements, Documents. **Interventions** (2026-11-28, testées par Thomas). **Impôts lot 1** (2026-11-29, testé par Thomas, poussé). **Lot 2 emprunts** et guide utilisateur (2026-11-29, testés par Thomas, poussés). **Lot 3 déclarations** (2026-11-29, validé par Thomas sans revérifier chaque chiffre, poussé). **Lot 4 Pinel** et **fiche du bien** (2026-11-30, testés par Thomas, poussés). Détail : HISTORIQUE.md. `npm run verify` : 187 tests API, 113 tests front.
-  Migrations `20261125090000_rapprochement_bancaire`, `20261125220000_connexion_bancaire`, `20261128073312_interventions`, `20261128160000_depenses_regime_fiscal`, `20261129115801_emprunts` `20261129162916_foyer_fiscal` et `20261129201814_pinel`
+  4, 4 bis, Paiements, Documents. **Interventions** (2026-11-28, testées par Thomas). **Impôts lot 1** (2026-11-29, testé par Thomas, poussé). **Lot 2 emprunts** et guide utilisateur (2026-11-29, testés par Thomas, poussés). **Lot 3 déclarations** (2026-11-29, validé par Thomas sans revérifier chaque chiffre, poussé). **Lot 4 Pinel** et **fiche du bien** (2026-11-30, testés par Thomas, poussés). **LMNP au réel** (2026-11-30, testé par Thomas le 2026-12-01, poussé). Détail : HISTORIQUE.md. `npm run verify` : 194 tests API, 116 tests front.
+  Migrations `20261125090000_rapprochement_bancaire`, `20261125220000_connexion_bancaire`, `20261128073312_interventions`, `20261128160000_depenses_regime_fiscal`, `20261129115801_emprunts` `20261129162916_foyer_fiscal`, `20261129201814_pinel` et `20261130111221_lmnp_reel`
   à appliquer (`npx prisma migrate deploy`) sur toute autre base (conteneurs compris : `api` et `web` redémarrent en boucle le 2026-11-28).
 
 ### Interventions (2026-11-28)
@@ -21,7 +21,16 @@ catégorie « Devis ») ; traitement fiscal calculé selon le régime du bien (r
   (`/tax-rules`, menu Référentiels), à tenir à jour avec `lib/interventionTax.ts`. Local commercial pris en compte.
 
 ### Impôts (2026-11-28) — découpage dans PLAN-SUITE.md § 2
-- **Prochaine session** : LMNP au réel (amortissements, liasse 2031 / 2033), voir PLAN-SUITE.md.
+- **Au retour de Thomas** : choisir entre mise en ligne et états des lieux. Si « Erreur réseau » sur le front de test :
+  l'API de dev (3002) est arrêtée, la relancer (voir plus bas).
+- **LMNP au réel fait** (2026-11-30). Choix de Thomas : **son comptable** établit la liasse → l'application prépare
+  le **dossier PDF du comptable** ; **reprise** de la dernière liasse (cumuls par composant, amortissements différés,
+  déficits) ; **grille de composants proposée**, modifiable. Modèles `LmnpSetup` (ouverture) et `LmnpAsset`
+  (immobilisations ; remplacent `LmnpEntry`, vide). Calcul du bien entier : amortissement linéaire prorata 360 j,
+  limité au résultat (excédent différé, CGI 39 C), déficits 10 ans ; déclaration : 5NA / 5OA, 5NY / 5OY, 5GA à 5GJ
+  (relues sur la 2042-C-PRO 2026). Meublé au réel : dépenses déduites en entier (charges refacturées dans les recettes).
+  Onglet `/lmnp` (menu Finances), section 8 des Règles fiscales. Non fait : bilan 2033-A, regroupement de plusieurs
+  meublés dans une liasse, option de déduction immédiate des frais d'acquisition, statut LMP (seulement signalé).
 - **Incident du 2026-11-30** : Docker a redémarré (mise à jour) et arrêté tous les conteneurs, base comprise →
   « Erreur interne ». Relancer `docker compose up -d db` (la base n'a pas de redémarrage automatique).
 - **Lot 4 fait** (2026-11-29) : investissement Pinel par bien (`PinelInvestment` : acte, achèvement, prix de revient,
@@ -32,7 +41,7 @@ catégorie « Devis ») ; traitement fiscal calculé selon le régime du bien (r
 - **Fiche du bien** (2026-11-30, demande de Thomas) : la tuile de l'onglet Biens ouvre `/properties/:id` (propriétaires,
   baux, documents, interventions, dépenses, emprunts, liens « Tout voir ») ; remplace les petits liens. Testée, poussée
   avec le lot 4.
-- **Suite** : LMNP au réel. **Test de bout en bout** de chaque module prévu en fin de parcours
+- **Suite** : mise en ligne ou états des lieux (à choisir avec Thomas). **Test de bout en bout** de chaque module prévu en fin de parcours
   (décidé le 2026-11-29 : les chiffres du lot 3 n'ont pas été revérifiés un par un), voir PLAN-SUITE.md.
 - **Lot 3 fait** (2026-11-29) : page Impôts → **déclaration de l'année** (cases 4BA / 4BB / 4BC / 4BE, 5NI / 5OI ;
   une colonne de la 2044 par bien, lignes dépliables ; avertissements ; **récapitulatif PDF**), sélecteur foyer ou
@@ -88,8 +97,8 @@ propose, Thomas valide (partiel = paiement partiel ; virement groupé réparti s
 
 ### Prochaines étapes, dans l'ordre
 Plan détaillé proposé le 2026-11-26 : **[PLAN-SUITE.md](PLAN-SUITE.md)** (à valider avec Thomas, questions en fin de fichier).
-1. ~~Interventions~~ (livrées) → 2. Impôts (lot 1 fait ; lots 2 emprunts, 3 déclarations, 4 Pinel) location nue et
-   micro-BIC (2042 / 2044 / 2042-C-PRO) → 3. LMNP au réel (amortissements, liasse 2031 / 2033) → 4. Mise en ligne
+1. ~~Interventions~~ (livrées) → 2. ~~Impôts~~ (lots 1 à 4 poussés) → 3. ~~LMNP au réel~~ (poussé le
+   2026-12-01) → 4. Mise en ligne
    (VPS chez un hébergeur français, HTTPS, durcissement, sauvegardes) → 5. États des lieux (PDF, validation par les deux parties).
 - Banque principale de Thomas : **pas de connexion** pour l'instant (données sensibles, à voir à la fin, une fois hébergé).
 
@@ -136,6 +145,6 @@ Sur une autre base : `npx prisma migrate deploy` dans `apps/api`.
 | 2 | Loyers et quittances PDF | livrée |
 | 4 / 4 bis | Charges, régularisation, IRL / notifications, trimestres, quotes-parts datées | livrées |
 | 3 | Rapprochement bancaire (import CSV, suggestions) / connexion automatique | en test / à faire |
-| 5 | Comptabilité LMNP (LmnpEntry) | à faire |
+| 5 | LMNP au réel (LmnpSetup, LmnpAsset ; dossier du comptable) | livrée |
 | US-04 | Documents (Document) | livrée |
 | US-22 à 25 | États des lieux (Inventory*) | à faire |

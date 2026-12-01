@@ -123,6 +123,19 @@ export const api = {
       request<T.PinelInvestment>(`/tax/pinel/${propertyId}`, { method: 'PUT', body: JSON.stringify(data) }),
     deletePinel: (propertyId: string) => request<void>(`/tax/pinel/${propertyId}`, { method: 'DELETE' }),
   },
+  lmnp: {
+    list: (year: number) => request<T.LmnpEntry[]>(`/lmnp${query({ year: String(year) })}`),
+    pdfUrl: (propertyId: string, year: number) => `/api/lmnp/${propertyId}/pdf${query({ year: String(year) })}`,
+    setSetup: (propertyId: string, data: T.LmnpSetup) => request<unknown>(`/lmnp/${propertyId}/setup`, { method: 'PUT', body: JSON.stringify(data) }),
+    deleteSetup: (propertyId: string) => request<void>(`/lmnp/${propertyId}/setup`, { method: 'DELETE' }),
+    grid: (propertyId: string, data: { price: number; startDate: string; furniture: number }) =>
+      request<unknown>(`/lmnp/${propertyId}/grid`, { method: 'POST', body: JSON.stringify(data) }),
+    createAsset: (propertyId: string, data: T.LmnpAssetInput) =>
+      request<unknown>(`/lmnp/${propertyId}/assets`, { method: 'POST', body: JSON.stringify(data) }),
+    updateAsset: (id: string, data: T.LmnpAssetInput) => request<unknown>(`/lmnp/assets/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    deleteAsset: (id: string) => request<void>(`/lmnp/assets/${id}`, { method: 'DELETE' }),
+    capitalize: (interventionId: string) => request<unknown>(`/lmnp/capitalize/${interventionId}`, { method: 'POST' }),
+  },
   irl: {
     list: () => request<T.IrlIndex[]>('/irl'),
     save: (data: { quarter: number; year: number; value: number }) =>

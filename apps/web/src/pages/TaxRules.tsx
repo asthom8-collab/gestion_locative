@@ -9,7 +9,7 @@ import { eur } from '../lib/format'
 import type { ExpenseCategory, InterventionNature, InterventionTax, MicroThreshold } from '../types'
 
 /** Date de la dernière relecture des règles par rapport aux sources officielles. */
-export const RULES_CHECKED_ON = '29 novembre 2026'
+export const RULES_CHECKED_ON = '30 novembre 2026'
 
 type Cell = { code: InterventionTax['code']; text: string }
 const ok = (text: string): Cell => ({ code: 'DEDUCTIBLE', text })
@@ -47,6 +47,7 @@ const LIMITS = [
   'Copropriété : la ligne 230 reprend la part non déductible saisie sur les charges de l’année précédente ; le montant exact est celui de l’arrêté des comptes du syndic.',
   '* Local commercial : les améliorations contre l’amiante ou pour l’accueil des personnes handicapées restent déductibles ; cette exception n’est pas gérée.',
   'LMNP au réel : un petit équipement (moins de 600 € HT) peut en général passer directement en charges ; l’application le classe à amortir.',
+  'LMNP au réel : déficits et amortissements différés suivis bien par bien (le comptable peut regrouper les meublés dans une seule liasse) ; frais d’acquisition répartis avec le prix (option de déduction immédiate non proposée) ; bilan (2033-A) non préparé ; statut de loueur professionnel (LMP) signalé, pas déterminé.',
   'Remboursement partiel par l’assurance : non géré (choisir « payée par le propriétaire » et noter l’indemnité).',
   'Parking loué seul : traité comme un logement (amélioration déductible), à vérifier.',
   'Montants saisis TTC : juste pour un bailleur qui ne récupère pas la TVA.',
@@ -71,6 +72,9 @@ const RETURN_LINES: [string, string][] = [
   ['4BA / 4BB / 4BC', 'Résultat de toutes les colonnes : bénéfice en 4BA ; déficit en 4BC dans la limite du plafond, la part due aux intérêts et l’excédent en 4BB.'],
   ['4BE', 'Micro-foncier : loyers bruts (ligne 211) de tous les biens en location nue.'],
   ['5NI / 5OI', 'Micro-BIC : recettes des meublés, charges comprises, par déclarant selon sa quote-part.'],
+  ['5NA / 5OA', 'Meublé au réel : bénéfice estimé de chaque déclarant (onglet LMNP), à reprendre de la liasse établie par le comptable.'],
+  ['5NY / 5OY', 'Meublé au réel : déficit de chaque déclarant, imputable sur les seules locations meublées des 10 années suivantes.'],
+  ['5GA à 5GJ', 'Déficits de location meublée des 10 années précédentes non encore déduits (5GA : N-10 … 5GJ : N-1).'],
   ['2042-RICI', 'Pinel : la 1re année d’une période, le montant de l’investissement ; ensuite, la fraction de réduction de l’année (bloc « Réduction Pinel »).'],
 ]
 
@@ -87,7 +91,10 @@ const SOURCES = [
   { label: 'BOFiP, BOI-RFPI-BASE-20-80 : intérêts d’emprunt, dont ceux payés pendant la construction (§ 280)', href: 'https://bofip.impots.gouv.fr/doctrine/BOI-RFPI-BASE-20-80' },
   { label: 'Formulaire 2042-RICI 2026 (revenus 2025) : cases Pinel', href: 'https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/2042-RICI.pdf' },
   { label: 'Service-public : réduction d’impôt Pinel (taux, plafonds ; vérifié le 11 mars 2026)', href: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F31151' },
-  { label: 'DGFiP : FAQ location meublée non professionnelle (seuils micro-BIC)', href: 'https://www.impots.gouv.fr/sites/default/files/media/1_metier/5_international/actualite/faq-lmnp-03_2026.pdf' },
+  { label: 'Formulaire 2042-C-PRO 2026 : meublés au réel (5NA, 5NY, déficits antérieurs 5GA à 5GJ)', href: 'https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/2042-CPRO.pdf' },
+  { label: 'Code général des impôts, article 39 C : amortissements des biens donnés en location (part réputée différée)' },
+  { label: 'Code général des impôts, article 156 I 1° ter : déficits des locations meublées non professionnelles' },
+  { label: 'DGFiP : FAQ location meublée non professionnelle (seuils micro-BIC, déficits, plus-value 2025)', href: 'https://www.impots.gouv.fr/sites/default/files/media/1_metier/5_international/actualite/faq-lmnp-03_2026.pdf' },
   { label: 'BOFiP, BOI-RFPI-BASE-20-30-30 : travaux réalisés par le propriétaire lui-même', href: 'https://bofip.impots.gouv.fr/doctrine/BOI-RFPI-BASE-20-30-30' },
   { label: 'Code général des impôts, article 31 : charges déductibles des revenus fonciers (dont I-1° b et b bis)' },
   { label: 'Décret n° 87-712 du 26 août 1987 : réparations locatives à la charge du locataire' },
@@ -157,8 +164,9 @@ export function TaxRules() {
       <Card className="p-5 mb-4">
         <h3 className="font-semibold tracking-tight mb-1">3. Dépenses du propriétaire (hors travaux)</h3>
         <p className="text-sm text-slate-600 mb-3">
-          Elles comptent l’année de leur paiement. Au réel, elles sont déductibles (en revenus fonciers) ou en charges (meublé),
-          sauf la part non déductible saisie ; au micro, rien n’est déduit.
+          Elles comptent l’année de leur paiement. Au réel, elles sont déductibles des revenus fonciers, sauf la part non
+          déductible saisie ; en meublé au réel, elles passent en charges en entier, car les charges refacturées au locataire
+          sont comptées dans les recettes. Au micro, rien n’est déduit.
         </p>
         <dl className="divide-y divide-slate-100">
           {PAID_EXPENSES.map(c => (
@@ -245,7 +253,24 @@ export function TaxRules() {
       </Card>
 
       <Card className="p-5 mb-4">
-        <h3 className="font-semibold tracking-tight mb-2">8. Simplifications à reprendre</h3>
+        <h3 className="font-semibold tracking-tight mb-1">8. Location meublée au réel (LMNP)</h3>
+        <p className="text-sm text-slate-600 mb-3">
+          L’application prépare le dossier du comptable, qui établit la liasse 2031 / 2033 (télédéclaration). Calcul du bien
+          entier, puis part du foyer dans la déclaration (onglet <Link to="/lmnp" className="text-indigo-600 hover:underline">LMNP au réel</Link>).
+        </p>
+        <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-600">
+          <li>Recettes : loyers et charges encaissés. Charges : dépenses de l’année en entier, entretien et réparations, intérêts, assurance et frais d’emprunt.</li>
+          <li>Immobilisations : prix d’acquisition (frais compris) réparti en composants (grille proposée : terrain 15 % non amortissable, gros œuvre 50 % sur 50 ans, façade et toiture 10 % sur 25 ans, installations 15 % sur 20 ans, agencements 10 % sur 10 ans), mobilier sur 7 ans, travaux d’amélioration sur 10 ans ; tout est modifiable.</li>
+          <li>Amortissement linéaire, prorata temporis la première année (jours, base 360).</li>
+          <li>L’amortissement ne peut ni créer ni augmenter un déficit (CGI art. 39 C) : il se déduit dans la limite du résultat avant amortissements, la dotation de l’année d’abord ; le surplus est différé, sans limite de durée.</li>
+          <li>Déficit (charges supérieures aux recettes) : imputable sur les seules locations meublées non professionnelles des 10 années suivantes (CGI art. 156 I 1° ter).</li>
+          <li>Reprise : les années avant l’ouverture du suivi viennent de la dernière liasse (amortissements déjà pratiqués par composant, amortissements différés, déficits restants).</li>
+          <li>Cession depuis le 15 février 2025 : les amortissements déduits réduisent le prix d’acquisition retenu pour la plus-value.</li>
+        </ul>
+      </Card>
+
+      <Card className="p-5 mb-4">
+        <h3 className="font-semibold tracking-tight mb-2">9. Simplifications à reprendre</h3>
         <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-600">{LIMITS.map(l => <li key={l}>{l}</li>)}</ul>
       </Card>
 

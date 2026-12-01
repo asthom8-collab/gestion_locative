@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 1 | **Interventions** (travaux) — faites le 2026-11-28 | Petit écran, et il alimente les impôts (travaux déductibles, amortissements) | 1 session |
 | 2 | **Impôts : location nue et micro-BIC** — lot 1 (dépenses, régime du foyer) fait le 2026-11-28 | Aide à la saisie de la 2042 / 2044 / 2042-C-PRO à partir des loyers, charges et travaux | 1 à 2 sessions |
-| 3 | **Impôts : LMNP au réel** (si un bien est concerné) | Amortissements et liasse 2031 / 2033 : le plus technique | 2 sessions ou plus |
+| 3 | **Impôts : LMNP au réel** — fait le 2026-11-30 (dossier du comptable) | Amortissements et liasse 2031 / 2033 : le plus technique | 2 sessions ou plus |
 | 4 | **Mise en ligne** (hébergement, HTTPS, durcissement) | Prérequis à la signature à distance des états des lieux et au retour https de la banque | 1 à 2 sessions |
 | 4 bis | **Conformité RGPD** (ajoutée le 2026-11-28) | Avant d'y mettre de vraies données en ligne : voir § RGPD | 1 session |
 | 5 | **États des lieux** | Le plus gros morceau : saisie pièce par pièce, photos, PDF, validation par les deux parties | 3 sessions ou plus |
@@ -73,7 +73,9 @@ Décisions du 2026-11-29 (Thomas) :
   ventilation par déclarant là où le formulaire la demande (colonnes de la 2042-C-PRO), 2044 commune au foyer.
   - LMNP au réel en indivision : une seule liasse 2031 / 2033 pour le bien (niveau indivision), puis la quote-part
     du résultat de chacun sur sa 2042-C-PRO (5NA bénéfice, 5NY déficit). Sources non officielles, **à vérifier
-    au BOFiP à l'étape 3** (ainsi que le suivi des déficits et amortissements reportés).
+    au BOFiP à l'étape 3** (ainsi que le suivi des déficits et amortissements reportés). Fait le 2026-11-30 : calcul
+    au niveau du bien (comme la liasse), quote-part du foyer en 5NA / 5NY ; règles de report (CGI 39 C, 156 I 1° ter)
+    vérifiées sur la FAQ LMNP d'impots.gouv et la 2042-C-PRO 2026 (BOFiP toujours inaccessible au téléchargement).
   - Pinel en indivision : réduction au prorata des parts (part du foyer à l'acquisition), plafond de 300 000 € par
     contribuable appliqué à sa part (lot 4).
 

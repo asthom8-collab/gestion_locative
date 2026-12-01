@@ -14,6 +14,7 @@ import documentsRouter from './documents'
 import expensesRouter from './expenses'
 import loansRouter from './loans'
 import taxRouter from './tax'
+import lmnpRouter from './lmnp'
 import interventionsRouter from './interventions'
 import { bankAccountsRouter, bankConnectionRouter, bankTransactionsRouter } from './bank'
 import { requireAuth } from '../middlewares/auth'
@@ -39,6 +40,7 @@ router.use('/interventions', interventionsRouter)
 router.use('/expenses', expensesRouter)
 router.use('/loans', loansRouter)
 router.use('/tax', taxRouter)
+router.use('/lmnp', lmnpRouter)
 router.use('/bank-accounts', bankAccountsRouter)
 router.use('/bank-transactions', bankTransactionsRouter)
 router.use('/bank-connection', bankConnectionRouter)

@@ -656,7 +656,10 @@ export interface TaxPropertyReturn {
   share: number
   lines: TaxLine[]
   result: number
-  receiptsByMember: { userId: string; declarant: number; amount: number }[]
+  /** Meublé : recettes (micro) ou résultat (réel) de chaque déclarant. */
+  byMember: { userId: string; declarant: number; amount: number }[]
+  /** Meublé au réel : déficits antérieurs encore reportables, à hauteur de la part. */
+  priorDeficits: LmnpDeficit[]
   warnings: string[]
 }
 export interface TaxReturn {
@@ -669,7 +672,7 @@ export interface TaxReturn {
     totals: { receipts: number; charges: number; interest: number; result: number }
     deficit: { result: number; global: number; land: number } | null
   }
-  furnished: { properties: TaxPropertyReturn[]; totals: { receipts: number } }
+  furnished: { properties: TaxPropertyReturn[]; totals: { receipts: number; result: number } }
   pinel: { items: TaxPinelItem[]; total: number }
   boxes: TaxBox[]
   warnings: string[]
@@ -714,4 +717,43 @@ export interface PinelEntry {
   startYear: number | null
   schedule: { year: number; phaseLabel: string; rate: number; reduction: number }[]
   total: number
+}
+
+// ─── LMNP au réel ───
+
+export type LmnpAssetKind = 'LAND' | 'STRUCTURE' | 'ROOF_FACADE' | 'INSTALLATIONS' | 'FITTINGS' | 'FURNITURE' | 'WORKS' | 'OTHER'
+export interface LmnpDeficit { year: number; amount: number }
+export interface LmnpSetup { openingYear: number; deferredDepreciation: number; deficits: LmnpDeficit[] }
+export interface LmnpAssetInput { kind: LmnpAssetKind; label: string; amount: number; startDate: string; years: number; priorDepreciation: number }
+export interface LmnpAsset extends LmnpAssetInput {
+  id: string
+  interventionId: string | null
+  /** Amortissement de l'année : cumul au 1er janvier, dotation, cumul au 31 décembre, valeur nette. */
+  year: { before: number; depreciation: number; after: number; net: number }
+}
+export interface LmnpLine { code: string; label: string; amount: number; items: { label: string; date: string | null; amount: number }[] }
+export interface LmnpYear {
+  year: number
+  receipts: number
+  charges: number
+  beforeDepreciation: number
+  depreciation: number
+  deferredBefore: number
+  depreciationUsed: number
+  deferredAfter: number
+  result: number
+  deficitsBefore: LmnpDeficit[]
+  deficitsUsed: number
+  deficitsAfter: LmnpDeficit[]
+}
+export interface LmnpEntry {
+  property: { id: string; name: string; address: string; zipCode: string; city: string; nature: FiscalRegime }
+  share: number
+  opened: boolean
+  setup: LmnpSetup
+  accounts: { lines: LmnpLine[]; receipts: number; charges: number; toCapitalize: { id: string; title: string; date: string; amount: number }[] }
+  assets: LmnpAsset[]
+  current: LmnpYear | null
+  history: LmnpYear[]
+  warnings: string[]
 }

@@ -120,7 +120,8 @@ model Property {
   ownerships    Ownership[]
   leases        Lease[]
   charges       Charge[]
-  lmnpEntries   LmnpEntry[]
+  lmnpSetup     LmnpSetup?
+  lmnpAssets    LmnpAsset[]
   documents     Document[]
   interventions Intervention[]
   expenses      Expense[]
@@ -401,31 +402,58 @@ model IrlIndex {
 
   @@unique([quarter, year])
 }
-
 // ─────────────────────────────────────────
-// COMPTABILITÉ LMNP (Phase 5)
+// LMNP AU RÉEL : immobilisations et amortissements (dossier pour le comptable)
 // ─────────────────────────────────────────
 
-enum LmnpEntryType {
-  DEPRECIATION
-  LOAN_INTEREST
-  INSURANCE
-  MANAGEMENT_FEES
-  LAND_TAX
-  MAINTENANCE
+// Ouverture du suivi d'un meublé au réel : la 1re année calculée par l'application ; les années d'avant viennent de
+// la dernière liasse (amortissements réputés différés et déficits encore reportables, montants du bien entier)
+model LmnpSetup {
+  id                   String   @id @default(cuid())
+  property             Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId           String   @unique
+  openingYear          Int
+  // Amortissements réputés différés (CGI art. 39 C) au 1er janvier de openingYear
+  deferredDepreciation Float    @default(0)
+  // Déficits restant à reporter au 1er janvier de openingYear : [{ year, amount }]
+  deficits             Json     @default("[]")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+enum LmnpAssetKind {
+  LAND // terrain, non amortissable
+  STRUCTURE // gros œuvre
+  ROOF_FACADE // façade, toiture, étanchéité
+  INSTALLATIONS // installations générales et techniques (électricité, plomberie, chauffage)
+  FITTINGS // agencements, aménagements intérieurs
+  FURNITURE // mobilier et équipements
+  WORKS // travaux immobilisés
   OTHER
 }
 
-model LmnpEntry {
-  id         String        @id @default(cuid())
-  property   Property      @relation(fields: [propertyId], references: [id])
-  propertyId String
-  year       Int
-  type       LmnpEntryType
-  label      String
-  amount     Float
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+// Immobilisation d'un meublé au réel : amortie en linéaire sur sa durée, à partir de sa mise en service
+model LmnpAsset {
+  id                String        @id @default(cuid())
+  property          Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId        String
+  kind              LmnpAssetKind
+  label             String
+  // Valeur d'origine (frais d'acquisition compris, au prorata)
+  amount            Float
+  // Mise en service (début de l'amortissement)
+  startDate         DateTime
+  // Durée d'amortissement en années ; 0 = non amortissable (terrain)
+  years             Int
+  // Amortissements déjà pratiqués au 1er janvier de l'année d'ouverture (reprise de la dernière liasse)
+  priorDepreciation Float         @default(0)
+  // Travaux immobilisés : intervention d'origine
+  intervention      Intervention? @relation(fields: [interventionId], references: [id], onDelete: SetNull)
+  interventionId    String?       @unique
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([propertyId])
 }
 
 // ─────────────────────────────────────────
@@ -544,6 +572,7 @@ model Intervention {
   updatedAt    DateTime           @updatedAt
 
   documents Document[]
+  lmnpAsset LmnpAsset?
 
   @@index([propertyId, date])
   @@index([leaseId])

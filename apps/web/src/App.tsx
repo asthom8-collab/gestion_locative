@@ -21,6 +21,7 @@ import { Interventions } from './pages/Interventions'
 import { Expenses } from './pages/Expenses'
 import { Loans } from './pages/Loans'
 import { Taxes } from './pages/Taxes'
+import { Lmnp } from './pages/Lmnp'
 import { Owners } from './pages/Owners'
 import { Indices } from './pages/Indices'
 import { TaxRules } from './pages/TaxRules'
@@ -69,6 +70,7 @@ export default function App() {
                 <Route path="/expenses" element={<Expenses />} />
                 <Route path="/loans" element={<Loans />} />
                 <Route path="/taxes" element={<Taxes />} />
+                <Route path="/lmnp" element={<Lmnp />} />
                 <Route path="/indices" element={<Indices />} />
                 <Route path="/tax-rules" element={<TaxRules />} />
                 <Route path="/notifications" element={<Notifications />} />
